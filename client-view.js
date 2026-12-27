@@ -1,0 +1,538 @@
+(() => {
+  const KEY='directo-comprador-demo-v1';
+  const CLIENT='María Fernanda Paredes', SHOP='Óptica Visión Clara';
+  const day=(offset=0)=>{const d=new Date();d.setDate(d.getDate()+offset);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+  const seed=()=>({
+    profile:{name:CLIENT,id:'0923456781',nationality:'Ecuatoriana',address:'Durán, Av. Central',city:'Durán',phone:'098 456 7890',email:'maria@cliente.demo',whatsapp:'098 456 7890'},
+    credits:[
+      {id:1,shop:SHOP,product:'Lentes progresivos y armazón',total:180,installment:45,paid:90,count:4,frequency:'Quincenal',start:day(-30),due:day(30),next:day(15),grace:5},
+      {id:2,shop:'Comercial El Ahorro',product:'Cafetera compacta',total:120,installment:30,paid:30,count:4,frequency:'Mensual',start:day(-25),due:day(95),next:day(5),grace:5}],
+    history:Array.from({length:5},(_,i)=>({name:['Armazón óptico','Audífonos','Lámpara de escritorio','Cafetera','Lentes de lectura'][i],closed:day(-150+i*25),due:day(-145+i*25),grace:5})),
+    quotes:[{id:'demo-approved',shop:SHOP,product:'Armazón clásico',entry:15,count:4,frequency:'Quincenal',method:'Crédito directo',instrument:'Transferencia',installment:15,status:'Aprobada',date:day(-1),until:day(7),visit:'Lunes a viernes 09:00 a 18:00',note:'Av. Central 120, Durán'}],payments:[],complaints:[],corrections:[],
+    links:[{shop:SHOP,status:'Vinculado'},{shop:'Comercial El Ahorro',status:'Vinculado'}],visitExampleAdded:true,
+    profileUpdated:false
+  });
+  let memory;
+  function read(){
+    try{
+      const raw=localStorage.getItem(KEY),s=raw?JSON.parse(raw):(memory||seed());
+      s.profile.nationality??='Ecuatoriana';s.profile.city??='Durán';
+      s.links??=[{shop:SHOP,status:'Vinculado'},{shop:'Comercial El Ahorro',status:'Vinculado'}];
+      s.saleDrafts??=[];s.gallery??=[];s.archivedProducts??=[];
+      if(!s.visitExampleAdded){
+        if(!s.quotes.some(q=>q.id==='demo-approved'))s.quotes.push({id:'demo-approved',shop:SHOP,product:'Armazón clásico',entry:15,count:4,frequency:'Quincenal',method:'Crédito directo',instrument:'Transferencia',installment:15,status:'Aprobada',date:day(-1),until:day(7),visit:'Lunes a viernes 09:00 a 18:00',note:'Av. Central 120, Durán'});
+        s.visitExampleAdded=true;
+      }
+      return s;
+    }catch(e){return memory||seed()}
+  }
+  function save(s){memory=s;try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){showToast('No se pudo guardar el cambio en este navegador.')}}
+  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+  const money=n=>'$'+Number(n||0).toFixed(2);
+  const date=d=>d?new Date(d+'T12:00:00').toLocaleDateString('es-EC'):'—';
+  const uid=()=>Date.now()+Math.random().toString(36).slice(2,6);
+  const add=(d,n)=>{const v=new Date(d+'T12:00:00');v.setDate(v.getDate()+n);return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0')};
+  const btn=(label,action,id='',kind='soft')=>'<button type="button" class="btn '+kind+' small" data-client-action="'+action+'" data-id="'+esc(id)+'">'+esc(label)+'</button>';
+  const pill=(label,kind='')=>'<span class="pill '+kind+'">'+esc(label)+'</span>';
+  const panel=(title,desc,body)=>'<section class="panel clientPanel"><h2>'+esc(title)+'</h2><p>'+esc(desc)+'</p>'+body+'</section>';
+  const field=(label,name,type,value='',extra='')=>'<label>'+esc(label)+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></label>';
+  const row=(label,value)=>'<div class="row"><b>'+esc(label)+'</b><span>'+esc(value)+'</span></div>';
+  const balance=c=>Math.max(0,Number(c.total)-Number(c.paid));
+  const shopList=[
+    {name:SHOP,ruc:'0991234567001',city:'Durán',address:'Av. Central 120',phone:'099 123 4567',web:'https://opticavision.example',social:'@opticavision',gps:'-2.1700, -79.8300',hours:'Lunes a viernes 09:00 a 18:00',plan:'Empresarial'},
+    {name:'Comercial El Ahorro',ruc:'0995678901001',city:'Guayaquil',address:'Calle Mercado 45',phone:'098 234 5678',web:'',social:'@elahorro',gps:'-2.1800, -79.8800',hours:'Lunes a sábado 08:30 a 17:30',plan:'Emprendedor'},
+    {name:'Ferretería Central',ruc:'0993456789001',city:'Durán',address:'Av. Principal 80',phone:'099 345 6789',web:'',social:'@ferreteriacentral',gps:'-2.1600, -79.8200',hours:'Lunes a viernes 08:00 a 17:00',plan:'Emprendedor'},
+    {name:'Papelería del Barrio',ruc:'0996789012001',city:'Durán',address:'Calle Norte 15',phone:'098 345 6789',web:'',social:'',gps:'-2.1650, -79.8250',hours:'Lunes a sábado 09:00 a 18:00',plan:'Gratuito'}
+  ];
+  const linked=(s,shop)=>s.links.some(l=>l.shop===shop&&l.status==='Vinculado');
+  let merchantShop=SHOP,pendingAction=null;
+  const steps={Diaria:1,Semanal:7,Quincenal:15,Mensual:30};
+  function installments(c){
+    const step=steps[c.frequency]||Number(c.interval)||15;
+    return Array.from({length:c.count},(_,i)=>{
+      const amount=Math.max(0,Math.min(c.installment,c.total-i*c.installment));
+      const paid=c.allocations?Math.min(amount,Number(c.allocations[i]||0)):Math.min(amount,Math.max(0,c.paid-i*c.installment));
+      const due=i===c.count-1?c.due:add(c.start,(i+1)*step);
+      const days=Math.round((new Date(due+'T12:00:00')-new Date(day()+'T12:00:00'))/86400000);
+      return {i,amount,paid,due,days,label:paid>=amount?'Cuota cancelada':days<0?'Vencida':days===0?'Hoy':'Por vencer'};
+    });
+  }
+  function shopInfo(name){
+    const p=shopList.find(x=>x.name===name);if(!p)return '';
+    return '<div class="shopInfo">'+[['Establecimiento',p.name],['RUC',p.ruc],['Ciudad',p.city],['Dirección',p.address],['Teléfono',p.phone],['Página web',p.web||'No registrada'],['Redes sociales',p.social||'No registradas'],['GPS',p.gps],['Horarios',p.hours]].map(x=>row(x[0],x[1])).join('')+'</div>';
+  }
+  function mapLink(name){
+    const p=shopList.find(x=>x.name===name);if(!p)return '';
+    return '<a class="btn soft small mapLink" href="https://www.google.com/maps/search/?api=1&amp;query='+encodeURIComponent(p.gps)+'" target="_blank" rel="noopener">Ver ubicación en mapa</a>';
+  }
+  function missingDetails(s){const p=s.profile;return ['address','city','phone','email','reference1','referencePhone1','reference2','referencePhone2'].some(k=>!String(p[k]||'').trim())}
+  function requestDetails(action){
+    const s=read(),p=s.profile;if(!missingDetails(s)){action();return}
+    pendingAction=action;
+    modal('Completa tus datos para solicitar crédito','<p>Estos datos se requieren al solicitar una vinculación o cotización.</p><form class="agentForm" data-client-form="details">'+
+      field('Dirección de domicilio','address','text',p.address,'required')+field('Ciudad','city','text',p.city,'required')+
+      field('Teléfono','phone','tel',p.phone,'required')+field('Correo electrónico','email','email',p.email,'required')+
+      field('Referencia personal 1','reference1','text',p.reference1,'required')+field('Teléfono de referencia 1','referencePhone1','tel',p.referencePhone1,'required')+
+      field('Referencia personal 2','reference2','text',p.reference2,'required')+field('Teléfono de referencia 2','referencePhone2','tel',p.referencePhone2,'required')+
+      '<div class="full"><button class="btn primary">Guardar y continuar</button></div></form>');
+  }
+  function status(s){
+    const overdue=s.credits.filter(c=>balance(c)>0&&day()>add(c.due,Number(c.grace)+30));
+    if(overdue.length)return {name:'Rojo',stars:0,detail:'Una compra superó el plazo de gracia y 30 días adicionales sin completar el pago.',overdue};
+    let stars=0,recovery=0,penalty=false,last='Bronce';
+    [...s.history].sort((a,b)=>a.closed.localeCompare(b.closed)).forEach(h=>{
+      if(h.closed<h.due){
+        if(penalty){
+          recovery++;
+          if(recovery>=2){stars++;recovery=0;if(stars>=5){last='Oro';penalty=false}}
+        }else{stars++;last=stars>=5?'Oro':'Plata'}
+      }else{
+        const graceEnd=add(h.due,h.grace||0),within=h.closed<=graceEnd;
+        if(h.closed>add(graceEnd,30)){stars=0;recovery=0;penalty=true;last='Bronce'}
+        else{const hadGold=last==='Oro';stars=Math.max(0,Math.min(stars-2,hadGold?4:Infinity));recovery=0;penalty=true;last=hadGold||within?'Plata':'Bronce'}
+      }
+    });
+    return {name:last,stars,recovery,penalty,detail:last==='Oro'?'Tu historial refleja compras pagadas antes del vencimiento final.':last==='Plata'?'Puedes recuperar estrellas completando compras a crédito antes de la fecha final.':'Esta es tu categoría inicial o después de saldar una deuda fuera del plazo de gracia.'};
+  }
+  function star(gold){
+    const id='star-'+uid(),fill=gold?'url(#'+id+')':'currentColor';
+    return '<svg viewBox="0 0 24 24" aria-hidden="true">'+(gold?'<defs><linearGradient id="'+id+'" x1="0" y1="0" x2="0.2" y2="1"><stop offset="0" stop-color="#fff8bf"/><stop offset=".36" stop-color="#ffd53d"/><stop offset=".7" stop-color="#d28a00"/><stop offset="1" stop-color="#ffcc35"/></linearGradient></defs>':'')+
+      '<path d="M12 2 15.1 8.4 22.2 9.4 17.1 14.4 18.3 21.5 12 18.1 5.7 21.5 6.9 14.4 1.8 9.4 8.9 8.4Z" fill="'+fill+'"/></svg>';
+  }
+  const badge=s=>{const st=status(s),stars=Math.min(20,Math.max(0,st.stars));return '<div class="clientBadge '+st.name.toLowerCase()+'"><span>Cliente '+esc(st.name)+'</span>'+(stars?'<b class="badgeStars" role="img" aria-label="'+st.stars+' estrellas">'+Array.from({length:stars},()=>star(st.name==='Oro')).join('')+(st.stars>20?' +'+(st.stars-20):'')+'</b>':'<b>Sin estrellas</b>')+'</div>'};
+  function creditCard(c){
+    const paidPct=Math.round(c.paid/c.total*100);
+    return '<details class="clientCredit purchaseDetail"><summary><div class="clientCardTop"><div><span class="clientKicker">'+esc(c.shop)+'</span><h3>'+esc(c.product)+'</h3></div>'+pill(balance(c)?'Activa':'Pagado',balance(c)?'':'goldpill')+'</div>'+
+      '<div class="clientAmounts"><div><small>Inicio de compra</small><b>'+date(c.start)+'</b></div><div><small>Fecha final</small><b>'+date(c.due)+'</b></div><div><small>Saldo pendiente</small><b>'+money(balance(c))+'</b></div></div>'+
+      '<div class="bar"><i style="width:'+Math.min(100,paidPct)+'%"></i></div><small>'+paidPct+'% pagado · Desplegar tabla de amortización</small></summary>'+
+      '<div class="installmentList">'+installments(c).map(i=>'<div class="row"><div><b>Cuota '+(i.i+1)+'</b><small>Vence '+date(i.due)+(i.paid>=i.amount?'':i.days>0?' · Faltan '+i.days+' días':i.days<0?' · '+Math.abs(i.days)+' días de atraso':' · Vence hoy')+'</small></div><b>'+money(i.amount)+'</b>'+pill(i.label,i.label==='Vencida'?'redpill':i.label==='Hoy'?'goldpill':'')+
+        (i.paid<i.amount?btn('Realizar el pago','payment',c.id+':'+i.i,'primary'):'')+'</div>').join('')+'</div>'+
+      '<p>Frecuencia '+esc(c.frequency)+' · Forma de pago '+esc(c.method||'Según acuerdo con el establecimiento')+' · Gracia '+esc(c.grace)+' días</p></details>';
+  }
+  function overview(s){
+    const st=status(s),active=s.credits.filter(c=>balance(c)>0),total=active.reduce((n,c)=>n+balance(c),0);
+    const pending=s.payments.filter(p=>p.status==='Pendiente').length;
+    return '<div class="clientWelcome"><div><span class="clientKicker">Mi cuenta</span><h1>Mis compras actuales activas</h1><p>Consulta tus compras y despliega cada tabla de pagos.</p></div><div class="clientWelcomeActions">'+badge(s)+btn('Invitar a otro cliente','goInvite','','gold')+'</div></div>'+
+      '<div class="clientMetrics"><div><small>Compras activas</small><b>'+active.length+'</b></div><div><small>Deuda total pendiente</small><b>'+money(total)+'</b></div><div><small>Pagos por revisar</small><b>'+pending+'</b></div></div>'+
+      (st.overdue||[]).map(c=>'<div class="debtAlert"><b>Acércate a '+esc(c.shop)+'</b><p>Saldo pendiente '+money(balance(c))+' · '+esc(shopList.find(x=>x.name===c.shop)?.address||'Consulta la dirección en el directorio')+'. Cancela la deuda con el establecimiento para recuperar tu estatus.</p>'+btn('Ver establecimiento','shop',c.shop)+'</div>').join('')+
+      panel('Mis compras activas','Despliega una compra para consultar sus cuotas y reportar pagos.', '<div class="purchaseList">'+(active.map(creditCard).join('')||'<p>No tienes compras activas.</p>')+'</div>')+
+      panel('Propuestas recientes','Consulta cuándo enviaste cada propuesta y la respuesta del establecimiento.',proposalRows(s,s.quotes.slice().reverse().slice(0,3)))+
+      panel('Mi Estatus Comercial',st.detail,badge(s)+ '<div class="clientActions">'+btn('Ver mi estatus','goStatus')+'</div>');
+  }
+  function invitation(s){
+    const qs=s.quotes.filter(q=>['Aprobada','Visita confirmada'].includes(q.status)&&q.until>=day());
+    return qs.length?'<div class="visitAlerts">'+qs.map(q=>'<div class="visitAlert"><div><span class="visitIcon">✓</span><div><b>'+esc(q.shop)+'</b><p>'+(q.status==='Aprobada'?'Aceptó tu solicitud de compra':'Visita registrada')+' · '+esc(q.product)+'</p></div></div>'+btn('Ver invitación','invitation',q.id,'primary')+'</div>').join('')+'</div>':'';
+  }
+  function invitationDetail(q,confirmed=false){
+    const p=shopList.find(x=>x.name===q.shop);
+    const remaining=Math.max(0,Math.round((new Date(q.until+'T12:00:00')-new Date(day()+'T12:00:00'))/86400000));
+    modal(confirmed?'Información de visita':'Solicitud aceptada por el establecimiento',
+      '<h3>'+esc(q.product)+'</h3><div class="visitMessage"><b>Acércate al establecimiento para continuar el proceso de compra</b>'+
+      '<p>'+esc(q.shop)+' · '+esc(p?.address||'Consulta la dirección')+'</p><p>Horario '+esc(q.visit||p?.hours||'Consultar al local')+'</p></div>'+
+      row('Vigencia hasta',date(q.until))+row('Días disponibles para acudir',remaining)+(p?row('Ubicación GPS',p.gps):'')+mapLink(q.shop)+
+      (!confirmed?'<div class="clientActions">'+btn('Registrar aceptación de la invitación','acceptQuote',q.id,'primary')+'</div>':pill('Visita confirmada'))+
+      '<details class="proposalExtra"><summary>Ver detalles de la propuesta</summary>'+row('Fecha de envío',date(q.date))+row('Entrada',money(q.entry))+row('Cuotas',q.count+' de '+money(q.installment))+
+      (q.note?'<p>'+esc(q.note)+'</p>':'')+shopInfo(q.shop)+'</details>');
+  }
+  function credits(s){return panel('Mis compras actuales activas','Compras registradas por los establecimientos.', '<div class="purchaseList">'+s.credits.map(creditCard).join('')+'</div>')+
+    panel('Comprobantes enviados','El establecimiento revisa cada comprobante antes de actualizar el saldo.',paymentList(s));}
+  function paymentList(s){return s.payments.length?s.payments.map(p=>'<div class="row"><div><b>'+esc(p.shop)+' · '+money(p.amount)+'</b><small>'+date(p.date)+' · '+esc(p.file||'Pago reportado')+'</small></div>'+pill(p.status,p.status==='Pendiente'?'goldpill':'')+'</div>').join(''):'<p>No hay comprobantes enviados.</p>'}
+  function statusView(s){
+    const st=status(s);
+    return panel('Mi Estatus Comercial','Consulta la categoría que refleja tu historial de pagos.',badge(s)+'<p>'+esc(st.detail)+'</p>')+
+      panel('Cómo se asignan las insignias','La fecha final y el plazo de gracia determinan el resultado de cada compra.',
+        '<div class="clientRules">'+[['Oro','Cinco o más estrellas por compras a crédito pagadas completamente antes de su fecha final.'],['Plata','Pago total después de la fecha final y dentro de la gracia, o pérdida de la categoría Oro.'],['Bronce','Categoría inicial o deuda saldada fuera del plazo de gracia.'],['Rojo','Una deuda sigue pendiente 30 días después de terminar su plazo de gracia. Se pierden las estrellas acumuladas.']].map(x=>'<div><b>'+esc(x[0])+'</b><p>'+esc(x[1])+'</p></div>').join('')+'</div><p>Una compra fuera de la fecha final descuenta al menos dos estrellas. Al perder Oro, el cliente queda en Plata con un máximo de cuatro estrellas. Cada dos compras consecutivas pagadas anticipadamente recuperan una estrella. Al llegar a cinco se recupera Oro.</p><p>Las cuotas intermedias muestran su propio estado. La insignia se evalúa sobre el pago total y la fecha final de la venta.</p>')+
+      panel('Historial de compras finalizadas','Fechas utilizadas para consultar tu comportamiento de pago.',s.history.map(h=>'<div class="row"><div><b>'+esc(h.name)+'</b><small>Pagado '+date(h.closed)+' · Vence '+date(h.due)+'</small></div>'+pill(h.closed<h.due?'Anticipado':'Finalizado')+'</div>').join(''));
+  }
+  const products=[
+    {id:'p1',name:'Lentes progresivos y armazón',shop:SHOP,price:180,icon:'◉',desc:'Lentes con tratamiento antirreflejo.'},
+    {id:'p2',name:'Armazón clásico',shop:SHOP,price:75,icon:'◇',desc:'Armazón ligero de uso diario.'},
+    {id:'p3',name:'Cafetera compacta',shop:'Comercial El Ahorro',price:120,icon:'☕',desc:'Cafetera para uso doméstico.'},
+    {id:'p4',name:'Taladro inalámbrico',shop:'Ferretería Central',price:95,icon:'◇',desc:'Taladro para trabajos de hogar.'}
+  ];
+  function productsFor(s){return [...products,...(s.gallery||[])].map(p=>({...p,archived:(s.archivedProducts||[]).includes(p.id)}))}
+  function productArt(p){return p.image?'<img class="catalogPhoto" src="'+esc(p.image)+'" alt="'+esc(p.name)+'">':'<div class="clientProductArt">'+esc(p.icon||'◇')+'</div>'}
+  function catalogue(s){return panel('Buscador de artículos y ofertas','Explora productos publicados por establecimientos con planes pagados.',
+    '<label class="clientSearch">Buscar artículo o establecimiento<input id="clientSearch" placeholder="Escribe para buscar"></label><div class="clientCards" id="clientProducts">'+productsFor(s).filter(p=>!p.archived&&shopList.find(x=>x.name===p.shop)?.plan!=='Gratuito').map(p=>'<article class="clientCredit" data-product-text="'+esc((p.name+' '+p.shop).toLowerCase())+'">'+productArt(p)+'<span class="clientKicker">'+esc(p.shop)+'</span><h3>'+esc(p.name)+'</h3><p>'+esc(p.desc)+'</p><b>'+money(p.price)+'</b><div class="clientActions">'+btn('Solicitar compra','quote',p.id,'primary')+'</div></article>').join('')+'</div>');}
+  function directory(s){return panel('Directorio de establecimientos','Consulta datos de la red y solicita vinculación para gestionar compras.',
+    '<label class="clientSearch">Buscar establecimiento<input id="directorySearch" placeholder="Nombre o ciudad"></label><div class="clientCards">'+shopList.map(p=>
+      '<article class="clientCredit" data-shop-text="'+esc((p.name+' '+p.city).toLowerCase())+'"><span class="clientKicker">'+esc(p.city)+'</span><h3>'+esc(p.name)+'</h3><p>'+esc(p.address)+'</p>'+
+      (linked(s,p.name)?pill('Vinculado'):s.links.some(l=>l.shop===p.name&&l.status==='Pendiente')?pill('Solicitud pendiente','goldpill'):pill('Afiliado a la red'))+
+      '<div class="clientActions">'+btn('Ver información','shop',p.name)+'</div></article>').join('')+'</div>');}
+  const inviteText='Te invito a conocer Directo Ecuador. Afíliate gratis para descubrir comercios y ofertas, enviar propuestas de compra y consultar tus cuotas y pagos desde tu perfil.';
+  function inviteView(){
+    const link=location.protocol==='https:'||location.protocol==='http:'?location.origin+location.pathname:'';
+    return panel('Invitar a otro cliente','Comparte una invitación a Directo con una persona de tu confianza.',
+      '<div class="invitePoster" aria-label="Tarjeta de invitación Directo Ecuador"><div class="inviteBrand"><span>D</span><b>Directo Ecuador</b></div>'+
+      '<div><small>COMUNIDAD DIRECTO</small><h3>Descubre tu red de comercios</h3><p>Explora ofertas, envía propuestas y consulta tus pagos desde tu perfil.</p></div>'+
+      '<strong>Afiliación totalmente gratis</strong></div>'+
+      '<form class="agentForm" data-client-form="inviteSettings"><label class="full">Enlace de afiliación<input id="inviteUrl" type="url" value="'+esc(link)+'" placeholder="https://tu-plataforma.com/afiliar"></label>'+
+      '<label class="full">Mensaje de invitación<textarea id="inviteMessage">'+esc(inviteText)+'</textarea></label></form>'+
+      '<div class="clientActions inviteActions">'+btn('Elegir contacto del teléfono','inviteContacts','','primary')+btn('Compartir tarjeta','inviteShare')+
+      btn('Abrir WhatsApp','inviteWhatsApp')+btn('Copiar mensaje','inviteCopy')+btn('Descargar tarjeta','inviteDownload')+'</div>'+
+      '<p class="inviteHelp">Si el navegador no permite consultar contactos, abre WhatsApp y elige la persona. Revisa el mensaje antes de enviarlo.</p><div id="inviteRecipients"></div>');
+  }
+  function inviteMessage(){
+    const message=document.getElementById('inviteMessage')?.value.trim()||inviteText;
+    const link=document.getElementById('inviteUrl')?.value.trim()||'';
+    if(link){try{const u=new URL(link);if(!['https:','http:'].includes(u.protocol))throw Error()}catch(e){showToast('Ingresa un enlace válido de afiliación.');return null}}
+    return message+(link?'\n'+link:'');
+  }
+  function inviteImage(){
+    const canvas=document.createElement('canvas');canvas.width=1200;canvas.height=900;
+    const c=canvas.getContext('2d'),bg=c.createLinearGradient(0,0,1200,900);
+    function rounded(x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+    bg.addColorStop(0,'#11141d');bg.addColorStop(1,'#542127');c.fillStyle=bg;c.fillRect(0,0,1200,900);
+    c.fillStyle='#be272d';rounded(70,60,88,88,24);c.fill();
+    c.fillStyle='#fff';c.font='bold 54px Arial';c.fillText('D',93,122);
+    c.font='bold 42px Arial';c.fillText('Directo Ecuador',185,117);
+    c.fillStyle='#f2bd43';c.font='bold 25px Arial';c.fillText('COMUNIDAD DIRECTO',70,245);
+    c.fillStyle='#fff';c.font='bold 70px Arial';c.fillText('Descubre tu red',70,345);c.fillText('de comercios',70,430);
+    c.fillStyle='#e2e3e8';c.font='34px Arial';c.fillText('Explora ofertas y envía propuestas de compra.',70,535);c.fillText('Consulta tus cuotas y pagos desde tu perfil.',70,590);
+    c.fillStyle='#ffc74a';rounded(70,685,710,85,22);c.fill();
+    c.fillStyle='#282018';c.font='bold 34px Arial';c.fillText('Afiliación totalmente gratis',100,739);
+    return canvas;
+  }
+  function downloadInvite(){
+    const a=document.createElement('a');a.href=inviteImage().toDataURL('image/png');a.download='Invitacion-Directo-Ecuador.png';a.click();
+  }
+  function inviteFile(){
+    const data=inviteImage().toDataURL('image/png').split(',')[1],bin=atob(data),bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));
+    return new File([bytes],'Invitacion-Directo-Ecuador.png',{type:'image/png'});
+  }
+  function whatsappLink(message,phone=''){
+    const a=document.createElement('a');a.href='https://wa.me/'+phone+'?text='+encodeURIComponent(message);a.target='_blank';a.rel='noopener';a.click();
+  }
+  function proposalRows(s,qs){
+    return qs.length?qs.map(q=>{
+      const remaining=q.until?Math.round((new Date(q.until+'T12:00:00')-new Date(day()+'T12:00:00'))/86400000):null;
+      const validity=remaining===null?'':remaining<0?'Vigencia terminada':remaining===0?'Último día para acudir':'Quedan '+remaining+' día'+(remaining===1?'':'s')+' para acudir';
+      return '<article class="proposalRow"><div><b>'+esc(q.product)+'</b><small>'+esc(q.shop)+' · Enviada el '+date(q.date)+'</small>'+
+        (validity?'<small class="proposalValidity">'+esc(validity)+' · Hasta '+date(q.until)+'</small>':'')+'</div>'+
+        '<div class="proposalActions">'+pill(q.status,q.status==='Pendiente'?'goldpill':'')+btn('Ver negociación','proposalDetail',q.id,'primary')+'</div></article>';
+    }).join(''):'<p>Aún no has enviado solicitudes.</p>';
+  }
+  function quotes(s){return panel('Cotizaciones enviadas','Consulta la respuesta y la vigencia de cada propuesta.',proposalRows(s,s.quotes.slice().reverse()));}
+  function complaintView(s){return panel('Reclamos y quejas','Reporta un pago que el establecimiento aún no haya actualizado.',
+    '<form class="agentForm" data-client-form="complaint"><label>Compra<select name="credit">'+s.credits.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.product)+' · '+esc(c.shop)+'</option>').join('')+'</select></label><label class="full">Detalle<textarea name="message" required></textarea></label><div class="full"><button class="btn primary">Enviar reclamo</button></div></form>'+
+    s.complaints.map(x=>'<div class="row"><div><b>'+esc(x.shop)+'</b><small>'+esc(x.message)+'</small></div>'+pill(x.status,'goldpill')+'</div>').join(''));}
+  function profile(s){const p=s.profile;return panel('Mis datos','Actualiza tus datos de contacto. Los nombres y la cédula requieren una solicitud de corrección.',
+    '<div class="clientInfo">'+row('Nombre',p.name)+row('Identificación',p.id)+row('Nacionalidad',p.nationality)+'</div>'+
+    '<form class="agentForm" data-client-form="profile">'+field('Ciudad','city','text',p.city)+field('Domicilio','address','text',p.address)+field('Teléfono','phone','tel',p.phone)+field('Correo','email','email',p.email)+field('WhatsApp','whatsapp','tel',p.whatsapp)+
+    field('Referencia personal 1','reference1','text',p.reference1)+field('Teléfono referencia 1','referencePhone1','tel',p.referencePhone1)+field('Referencia personal 2','reference2','text',p.reference2)+field('Teléfono referencia 2','referencePhone2','tel',p.referencePhone2)+
+    '<div class="full"><button class="btn primary">Guardar datos</button></div></form><div class="workNotice">La contraseña se gestiona desde el acceso de la plataforma. Su actualización real estará disponible al conectar el acceso.</div>'+
+    btn('Solicitar corrección de identidad','correction'));}
+  function modal(title,body){const el=document.createElement('div');el.className='agentModal clientModal';el.innerHTML='<div class="agentDialog" role="dialog" aria-label="'+esc(title)+'"><div class="agentIntro"><h2>'+esc(title)+'</h2>'+btn('Cerrar','close')+'</div>'+body+'</div>';document.body.appendChild(el)}
+  function schedule(c){
+    const rows=Array.from({length:c.count},(_,i)=>{
+      const amount=Math.min(c.installment,c.total-i*c.installment),paid=Math.min(amount,Math.max(0,c.paid-i*c.installment));
+      const due=add(c.start,Math.round((i+1)*(c.frequency==='Mensual'?30:15)));
+      return '<div class="row"><div><b>Cuota '+(i+1)+'</b><small>Vence '+date(due)+'</small></div><span>'+money(amount)+'</span>'+pill(paid>=amount?'Pagada':'Pendiente',paid>=amount?'':'goldpill')+'</div>';
+    }).join('');
+    modal('Tabla de amortización','<h3>'+esc(c.product)+'</h3>'+row('Total',money(c.total))+row('Saldo',money(balance(c)))+rows+(balance(c)?btn('Reportar pago','payment',c.id,'primary'):''));
+  }
+  function merchant(s,name){
+    const qs=s.quotes.filter(q=>q.shop===merchantShop),ps=s.payments.filter(p=>p.shop===merchantShop),cs=s.complaints.filter(c=>c.shop===merchantShop);
+    if(name==='Vitrina y catálogo'){
+      const paid=shopList.find(p=>p.name===merchantShop)?.plan!=='Gratuito';
+      const items=productsFor(s).filter(p=>p.shop===merchantShop);
+      return panel('Vitrina y catálogo','Los artículos publicados aparecen en el buscador del cliente.',
+        (paid?'<form class="agentForm" data-client-form="gallery">'+field('Nombre del producto','name','text','','required maxlength="100"')+
+          field('Precio ($)','price','number','','required min="0.01" step="0.01"')+
+          field('Descripción','desc','text','','required maxlength="250"')+
+          '<label>Foto del producto<input type="file" name="photo" accept="image/*"></label><div class="full"><button class="btn primary">Publicar producto</button></div></form>':
+          '<div class="workNotice">La publicación en la vitrina está disponible en los planes de pago.</div>')+
+        '<div class="clientCards">'+items.map(p=>'<article class="clientCredit">'+productArt(p)+'<h3>'+esc(p.name)+'</h3><p>'+esc(p.desc)+'</p><b>'+money(p.price)+'</b>'+
+          '<div class="clientActions">'+pill(p.archived?'Archivado':'Publicado')+' '+(paid?btn(p.archived?'Publicar':'Archivar','toggleProduct',p.id):'')+'</div></article>').join('')+'</div>');
+    }
+    if(name==='Vinculaciones'){
+      const ls=s.links.filter(l=>l.shop===merchantShop);
+      return panel('Solicitudes de vinculación','El establecimiento acepta la vinculación antes de gestionar compras.',
+        ls.length?ls.map(l=>'<div class="row"><b>'+esc(CLIENT)+'</b>'+pill(l.status,l.status==='Pendiente'?'goldpill':'')+
+          (l.status==='Pendiente'?btn('Aceptar','acceptLink',l.shop,'primary')+' '+btn('Rechazar','rejectLink',l.shop):'')+'</div>').join(''):'<p>No hay solicitudes.</p>');
+    }
+    if(name==='Estatus Comercial'){
+      const allowed=shopList.find(p=>p.name===merchantShop)?.plan!=='Gratuito';
+      return panel('Estatus del cliente','Consulta de demostración para el establecimiento.',
+        linked(s,merchantShop)?'<div class="row"><b>'+esc(CLIENT)+'</b>'+(allowed?badge(s):pill('Vinculado'))+'</div>':'<p>El cliente aún no está vinculado.</p>');
+    }
+    if(name==='Nueva venta'){
+      if(!linked(s,merchantShop))return panel('Nueva venta','La compra requiere un cliente vinculado.','<div class="workNotice">Acepta primero la solicitud de vinculación.</div>'+btn('Ver vinculaciones','merchantLinks'));
+      return panel('Proponer condiciones de venta','El establecimiento registra el calendario para revisión de administración.',
+        '<form class="agentForm" data-client-form="saleDraft">'+field('Producto o servicio','product','text','','required')+
+        field('Monto total ($)','total','number','','required min="0.01" step="0.01"')+
+        field('Número de cuotas','count','number',4,'required min="1" max="60"')+
+        '<label>Frecuencia<select name="frequency"><option>Diaria</option><option>Semanal</option><option selected>Quincenal</option><option>Mensual</option><option>A convenir</option></select></label>'+
+        field('Intervalo personalizado en días','interval','number',15,'min="1" max="365"')+
+        '<label>Forma de pago<select name="method"><option>Efectivo</option><option>Transferencia</option><option>Cheque a fecha</option><option>Letra de cambio</option><option>Otro</option></select></label>'+
+        field('Fecha de inicio','start','date',day(),'required')+field('Fecha final acordada','due','date',add(day(),60),'required readonly')+
+        field('Días de gracia','grace','number',5,'required min="0" max="90"')+
+        '<div class="full"><button class="btn primary">Enviar condiciones a administración</button></div></form>'+
+        s.saleDrafts.filter(d=>d.shop===merchantShop).map(d=>'<div class="row"><b>'+esc(d.product)+'</b>'+pill(d.status,'goldpill')+'</div>').join(''));
+    }
+    if(name==='Solicitudes de clientes')return panel('Solicitudes de clientes','Revisa las propuestas recibidas del comprador.',qs.length?qs.map(q=>'<div class="row"><div><b>'+esc(CLIENT)+' · '+esc(q.product)+'</b><small>'+money(q.entry)+' de entrada · '+q.count+' cuotas de '+money(q.installment)+'</small></div>'+pill(q.status,'goldpill')+(q.status==='Pendiente'?btn('Revisar','reviewQuote',q.id):'')+'</div>').join(''):'<p>No hay solicitudes recibidas.</p>');
+    if(name==='Cartera y cobros')return panel('Comprobantes recibidos','Revisa el pago antes de actualizar la cartera.',ps.length?ps.map(p=>'<div class="row"><div><b>'+esc(CLIENT)+' · '+money(p.amount)+'</b><small>'+esc(p.file||'Pago reportado')+' · '+date(p.date)+'</small></div>'+pill(p.status,p.status==='Pendiente'?'goldpill':'')+(p.status==='Pendiente'?btn('Revisar pago','reviewPayment',p.id):'')+'</div>').join(''):'<p>No hay comprobantes pendientes.</p>')+
+      panel('Reclamos del cliente','Seguimiento de pagos reportados.',cs.map(c=>'<div class="row"><div><b>'+esc(c.message)+'</b><small>'+date(c.date)+'</small></div>'+pill(c.status,'goldpill')+'</div>').join('')||'<p>No hay reclamos.</p>');
+    return null;
+  }
+  function navigate(name){
+    const r=activeAccount?.name,s=read();let html=null;
+    if(r==='Cliente'){
+      const views={'Mis compras actuales activas':overview,'Cotizaciones enviadas':quotes,'Buscador de artículos y ofertas':catalogue,'Directorio de establecimientos':directory,'Estatus comercial y reclamos':x=>statusView(x)+complaintView(x),'Mi perfil, usuario y contraseña':profile,'Invitar a otro cliente':inviteView};
+      if(views[name])html=views[name](s);
+    }else if(r==='Establecimiento')html=merchant(s,name);
+    else if(['Administrador general','Subadministrador'].includes(r)&&name==='Acuerdos de venta'){
+      html=panel('Acuerdos de venta','Revisa las condiciones propuestas por los establecimientos.',
+        s.saleDrafts.length?s.saleDrafts.map(d=>'<div class="row"><div><b>'+esc(d.shop)+' · '+esc(d.product)+'</b><small>'+money(d.total)+' · '+d.count+' cuotas · '+esc(d.frequency)+' · '+esc(d.method)+'</small></div>'+pill(d.status,'goldpill')+
+        (d.status==='Pendiente'?btn('Aprobar calendario','approveDraft',d.id,'primary')+' '+btn('Rechazar','rejectDraft',d.id):'')+'</div>').join(''):'<p>No hay condiciones pendientes.</p>');
+    }else if(['Administrador general','Subadministrador'].includes(r)&&name==='Reclamos y llamados'){
+      html=panel('Reclamos y llamados','Seguimiento interno de pagos que el cliente reporta como pendientes de actualización.',
+        s.complaints.length?s.complaints.map(c=>'<div class="row"><div><b>'+esc(c.shop)+'</b><small>'+esc(c.message)+' · '+date(c.date)+'</small></div>'+pill(c.status,'goldpill')+
+          (c.status==='Abierto'?btn('Registrar atención','attendComplaint',c.id,'primary'):'')+'</div>').join(''):'<p>No hay reclamos registrados.</p>')+
+        panel('Correcciones de identidad','Solicitudes recibidas del comprador.',s.corrections.length?s.corrections.map(c=>'<div class="row"><b>'+esc(c.message)+'</b>'+pill(c.status,'goldpill')+'</div>').join(''):'<p>No hay solicitudes.</p>');
+    }
+    if(html===null)return false;
+    document.getElementById('dashContent').innerHTML=(r==='Cliente'?invitation(s):r==='Establecimiento'?merchantSelector():'')+html;
+    document.querySelectorAll('#sideItems button').forEach(b=>b.classList.toggle('active',b.textContent===name));
+    return true;
+  }
+  const prevRender=renderDash,prevSelect=selectMenu;
+  renderDash=function(a){
+    if(a.name==='Cliente')a.menu=['Mis compras actuales activas','Cotizaciones enviadas','Buscador de artículos y ofertas','Directorio de establecimientos','Estatus comercial y reclamos','Invitar a otro cliente','Mi perfil, usuario y contraseña'];
+    if(a.name==='Establecimiento')a.menu=['Resumen','Vinculaciones','Solicitudes de clientes','Cartera y cobros','Estatus Comercial','Nueva venta','Clientes y cupos','Vitrina y catálogo','Reporte de cobranza','Plan, recibos y perfil'];
+    prevRender(a);
+    document.getElementById('dashboard').classList.toggle('buyerView',a.name==='Cliente');
+    if(a.name==='Cliente'){
+      document.querySelector('.workProfile')?.insertAdjacentHTML('beforeend','<div class="profileStatus">'+badge(read())+'</div>');
+      navigate('Mis compras actuales activas');
+    }
+    if(a.name==='Establecimiento'){
+      const s=read(),count=s.quotes.filter(q=>q.shop===merchantShop&&q.status==='Pendiente').length+s.payments.filter(p=>p.shop===merchantShop&&p.status==='Pendiente').length;
+      document.getElementById('dashContent').insertAdjacentHTML('afterbegin',merchantSelector());
+      if(count)document.getElementById('dashContent').insertAdjacentHTML('afterbegin',panel('Actividad del cliente',count+' solicitud(es) o pago(s) por revisar.',btn('Ver solicitudes','merchantQuotes')+' '+btn('Ver pagos','merchantPayments')));
+    }
+  };
+  selectMenu=function(b,name){if(navigate(name))return;prevSelect(b,name)};
+  function merchantSelector(){return '<label class="demoShopSelect">Establecimiento de prueba<select id="merchantShopSelect">'+shopList.map(p=>'<option '+(p.name===merchantShop?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></label>'}
+  document.addEventListener('input',e=>{
+    if(e.target.id==='clientSearch'){const q=e.target.value.toLowerCase();document.querySelectorAll('[data-product-text]').forEach(el=>el.hidden=!el.dataset.productText.includes(q))}
+    if(e.target.id==='directorySearch'){const q=e.target.value.toLowerCase();document.querySelectorAll('[data-shop-text]').forEach(el=>el.hidden=!el.dataset.shopText.includes(q))}
+    if(e.target.closest('[data-client-form="quote"]'))quotePreview(e.target.closest('form'));
+    const sale=e.target.closest('[data-client-form="saleDraft"]');
+    if(sale){const f=sale.elements,step=steps[f.frequency.value]||Number(f.interval.value);
+      if(f.start.value&&Number(f.count.value)>0&&step>0)f.due.value=add(f.start.value,Number(f.count.value)*step);}
+  });
+  document.addEventListener('change',e=>{if(e.target.id==='merchantShopSelect'){merchantShop=e.target.value;renderDash(activeAccount)}});
+  function quotePreview(f){
+    const p=productsFor(read()).find(x=>String(x.id)===f.dataset.id);if(!p)return;
+    const d=new FormData(f),entry=Number(d.get('entry')||0),count=Math.min(60,Math.max(1,Math.floor(Number(d.get('count')||1)))),balance=Math.max(0,p.price-entry),v=Math.round(balance/count*100)/100;
+    if(d.get('mode')==='Contado'){f.querySelector('.quotePreview').innerHTML='Pago de contado <b>'+money(p.price)+'</b>';return}
+    const step=steps[d.get('frequency')];
+    const rows=Array.from({length:count},(_,i)=>'<div class="row"><b>Cuota '+(i+1)+'</b><span>'+(step?date(add(day(),step*(i+1))):'Fecha a convenir')+'</span><b>'+money(i===count-1?Math.max(0,balance-v*i):v)+'</b></div>').join('');
+    f.querySelector('.quotePreview').innerHTML='Cuota estimada <b>'+money(v)+'</b> · Saldo '+money(balance)+'<details><summary>Ver tabla estimada de cuotas</summary><p>Fechas referenciales desde hoy. El establecimiento confirmará las condiciones.</p>'+rows+'</details>';
+  }
+  document.addEventListener('click',async e=>{
+    const b=e.target.closest('[data-client-action]');if(!b)return;
+    const action=b.dataset.clientAction,id=b.dataset.id,s=read();
+    if(action==='close'){b.closest('.clientModal')?.remove();return}
+    if(action==='goInvite'){navigate('Invitar a otro cliente');return}
+    if(action==='toggleProduct'){
+      const p=productsFor(s).find(x=>String(x.id)===id&&x.shop===merchantShop);if(!p)return;
+      s.archivedProducts=p.archived?s.archivedProducts.filter(x=>x!==p.id):[...s.archivedProducts,p.id];
+      save(s);navigate('Vitrina y catálogo');showToast('Vitrina actualizada');return;
+    }
+    if(action==='inviteDownload'){downloadInvite();return}
+    if(action==='inviteWhatsApp'){
+      const message=inviteMessage();if(message)whatsappLink(message);return;
+    }
+    if(action==='inviteCopy'){
+      const message=inviteMessage();if(!message)return;
+      try{await navigator.clipboard.writeText(message);showToast('Mensaje copiado')}
+      catch(e){modal('Copiar invitación','<textarea class="copyInvite" readonly>'+esc(message)+'</textarea><p>Selecciona el texto y cópialo.</p>')}
+      return;
+    }
+    if(action==='inviteShare'){
+      const message=inviteMessage();if(!message)return;
+      const file=inviteFile();
+      if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
+        try{await navigator.share({title:'Invitación Directo Ecuador',text:message,files:[file]})}
+        catch(e){if(e.name!=='AbortError')showToast('No se pudo compartir. Puedes descargar la tarjeta.')}
+      }else{
+        showToast('Este navegador no comparte imágenes. Descarga la tarjeta para adjuntarla en WhatsApp.');
+      }return;
+    }
+    if(action==='inviteContacts'){
+      const message=inviteMessage();if(!message)return;
+      if(!navigator.contacts?.select){
+        document.getElementById('inviteRecipients').innerHTML='<div class="workNotice">La lista de contactos no está disponible en este navegador. Usa «Abrir WhatsApp» para elegir el contacto allí.</div>';return;
+      }
+      try{
+        const contacts=await navigator.contacts.select(['name','tel'],{multiple:true});
+        const list=contacts.flatMap(c=>(c.tel||[]).map(t=>{
+          let digits=t.replace(/\D/g,'');if(/^09\d{8}$/.test(digits))digits='593'+digits.slice(1);
+          return {name:(c.name||[]).join(' ')||t,phone:digits};
+        })).filter(c=>c.phone.length>=8&&c.phone.length<=15);
+        document.getElementById('inviteRecipients').innerHTML=list.length?'<div class="contactChoices"><b>Contactos seleccionados</b>'+list.map(c=>
+          '<div class="row"><span>'+esc(c.name)+'</span><a class="btn soft small" target="_blank" rel="noopener" href="https://wa.me/'+c.phone+'?text='+esc(encodeURIComponent(message))+'">Abrir WhatsApp</a></div>').join('')+'</div>':'<div class="workNotice">No se seleccionaron números disponibles.</div>';
+      }catch(e){showToast('No se abrieron los contactos. Puedes elegirlos desde WhatsApp.')}
+      return;
+    }
+    if(action==='goStatus'){navigate('Estatus comercial y reclamos');return}
+    if(action==='merchantQuotes'){navigate('Solicitudes de clientes');return}
+    if(action==='merchantPayments'){navigate('Cartera y cobros');return}
+    if(action==='merchantLinks'){navigate('Vinculaciones');return}
+    if(action==='approveDraft'||action==='rejectDraft'){
+      const d=s.saleDrafts.find(x=>String(x.id)===id);if(!d||d.status!=='Pendiente')return;
+      d.status=action==='approveDraft'?'Aprobado':'Rechazado';
+      if(action==='approveDraft'){
+        const interval=steps[d.frequency]||d.interval,installment=Math.round(d.total/d.count*100)/100;
+        s.credits.push({id:uid(),shop:d.shop,product:d.product,total:d.total,paid:0,count:d.count,installment,frequency:d.frequency,interval,method:d.method,start:d.start,due:d.due,next:add(d.start,interval),grace:d.grace});
+      }
+      save(s);navigate('Acuerdos de venta');showToast('Acuerdo actualizado');return;
+    }
+    if(action==='attendComplaint'){
+      const c=s.complaints.find(x=>String(x.id)===id);if(c){c.status='Atendido por administración';save(s);navigate('Reclamos y llamados');showToast('Seguimiento registrado')}return;
+    }
+    if(action==='invitation'){
+      const q=s.quotes.find(x=>String(x.id)===id);if(q)invitationDetail(q,q.status==='Visita confirmada');return;
+    }
+    if(action==='proposalDetail'){
+      const q=s.quotes.find(x=>String(x.id)===id);if(!q)return;
+      if(['Aprobada','Visita confirmada'].includes(q.status)&&q.until>=day()){invitationDetail(q,q.status==='Visita confirmada');return}
+      modal('Detalle de negociación','<h3>'+esc(q.product)+'</h3>'+row('Establecimiento',q.shop)+row('Fecha de envío',date(q.date))+row('Estado',q.status)+
+        row('Entrada',money(q.entry))+row('Cuotas',q.count+' de '+money(q.installment))+row('Frecuencia',q.frequency)+row('Forma de pago',q.method||'Por definir')+
+        (q.note?'<p>'+esc(q.note)+'</p>':'')+(q.until?row('Vigencia',date(q.until)):'')+
+        (q.status==='Ajustes solicitados'?btn('Ajustar propuesta','adjustQuote',q.id,'primary'):''));
+      return;
+    }
+    if(action==='shop'){
+      if(!shopList.some(p=>p.name===id))return;
+      const isLinked=linked(s,id),pending=s.links.some(l=>l.shop===id&&l.status==='Pendiente');
+      modal('Información del establecimiento',shopInfo(id)+mapLink(id)+'<div class="clientActions">'+
+        (isLinked?pill('Vinculado a este establecimiento'):pending?pill('Vinculación pendiente','goldpill'):btn('Solicitar vinculación','requestLink',id,'primary'))+'</div>');return;
+    }
+    if(action==='requestLink'){
+      b.closest('.clientModal')?.remove();
+      const current=read();if(!current.links.some(l=>l.shop===id&&['Pendiente','Vinculado'].includes(l.status)))current.links.push({shop:id,status:'Pendiente',date:day()});
+      save(current);navigate('Directorio de establecimientos');showToast('Solicitud de vinculación enviada');return;
+    }
+    if(action==='acceptLink'||action==='rejectLink'){
+      const l=s.links.find(x=>x.shop===id&&x.status==='Pendiente');if(!l)return;
+      l.status=action==='acceptLink'?'Vinculado':'Rechazada';save(s);navigate('Vinculaciones');showToast('Respuesta registrada');return;
+    }
+    if(action==='schedule'||action==='payment'){
+      const [creditId,index]=id.split(':'),c=s.credits.find(x=>String(x.id)===creditId);if(!c)return;
+      if(action==='schedule'){schedule(c);return}
+      b.closest('.clientModal')?.remove();
+      const installment=index!==undefined?installments(c)[Number(index)]:null,amount=installment?installment.amount-installment.paid:Math.min(c.installment,balance(c));
+      modal('Realizar el pago','<p>'+esc(c.product)+' · '+esc(c.shop)+'</p>'+row('Fecha de venta',date(c.start))+row('Cuota',installment?String(installment.i+1):'Pago a cuenta')+
+        '<form class="agentForm" data-client-form="payment" data-id="'+esc(creditId)+'" data-index="'+esc(index??'')+'">'+field('Valor del pago ($)','amount','number',amount,'required min="0.01" step="0.01" max="'+amount+'"')+
+        '<label>Forma de pago<select name="method"><option>Transferencia</option><option>Efectivo</option><option>Cheque a fecha</option><option>Letra de cambio</option><option>Otro</option></select></label>'+
+        field('Fecha del pago','paymentDate','date',day(),'required max="'+day()+'"')+
+        '<label class="full">Tomar foto o adjuntar documento<input type="file" name="receipt" accept="image/*,application/pdf" required></label><div class="full"><button class="btn primary">Enviar comprobante</button></div></form>');return;
+    }
+    if(action==='quote'){
+      const p=productsFor(s).find(x=>String(x.id)===id&&!x.archived);if(!p)return;
+      if(!linked(s,p.shop)){modal('Vinculación necesaria','<p>Solicita vincularte con '+esc(p.shop)+' antes de enviar una cotización.</p>'+btn('Solicitar vinculación','requestLink',p.shop,'primary'));return}
+      openQuote(p);return;
+    }
+    function openQuote(p){
+      document.querySelector('.clientModal')?.remove();
+      modal('Simular compra','<h3>'+esc(p.name)+'</h3><p>'+esc(p.shop)+' · Precio '+money(p.price)+'</p><form class="agentForm" data-client-form="quote" data-id="'+esc(p.id)+'">'+
+        '<label>Modalidad<select name="mode"><option>Crédito directo</option><option>Contado</option><option>Otro</option></select></label>'+
+        field('Entrada ($)','entry','number',0,'required min="0" max="'+p.price+'" step="0.01"')+field('Número de cuotas','count','number',4,'required min="1" max="60"')+
+        '<label>Frecuencia<select name="frequency"><option>Semanal</option><option>Quincenal</option><option>Mensual</option><option>Diaria</option><option>A convenir</option></select></label><label>Forma de pago<select name="method"><option>Transferencia</option><option>Efectivo</option><option>Cheque a fecha</option><option>Letra de cambio</option><option>Otro</option></select></label><div class="full quotePreview"></div><div class="full"><button class="btn primary">Enviar cotización</button></div></form>');
+      quotePreview(document.querySelector('.clientModal form'));
+    }
+    if(action==='reviewQuote'){
+      const q=s.quotes.find(x=>String(x.id)===id);if(!q)return;
+      modal('Responder cotización','<p>'+esc(q.product)+' · '+money(q.installment)+' por cuota</p><form class="agentForm" data-client-form="reviewQuote" data-id="'+esc(id)+'">'+
+        '<label>Respuesta<select name="result"><option>Aprobada</option><option>Ajustes solicitados</option><option>Rechazada</option></select></label>'+
+        field('Vigencia hasta','until','date',add(day(),7),'required min="'+day()+'"')+field('Horario o cita','visit','text','Lunes a viernes, 09:00 a 17:00')+
+        '<label class="full">Mensaje y dirección del local<textarea name="note">Av. Central, Durán. Ubicación de ejemplo: -2.17, -79.83</textarea></label><div class="full"><button class="btn primary">Enviar respuesta</button></div></form>');return;
+    }
+    if(action==='reviewPayment'){
+      const p=s.payments.find(x=>String(x.id)===id);if(!p)return;
+      modal('Revisar pago','<p>'+money(p.amount)+' · '+esc(p.method)+' · '+esc(p.file||'Sin archivo adjunto')+'</p>'+
+        (p.attachment?'<a class="btn soft" href="'+esc(p.attachment)+'" download="'+esc(p.file)+'">Abrir comprobante adjunto</a>':'')+
+        '<div class="clientActions">'+btn('Confirmar pago','confirmPayment',id,'primary')+' '+btn('Rechazar','rejectPayment',id)+'</div>');return;
+    }
+    if(action==='confirmPayment'||action==='rejectPayment'){
+      const p=s.payments.find(x=>String(x.id)===id);if(!p||p.status!=='Pendiente')return;
+      const c=s.credits.find(x=>x.id===p.credit);
+      p.status=action==='confirmPayment'?'Confirmado':'Rechazado';
+      if(action==='confirmPayment'&&c){
+        const before=installments(c);
+        c.allocations=before.map(i=>i.paid);
+        let remaining=Math.min(p.amount,balance(c));
+        const order=p.index!==''&&p.index!==undefined?[Number(p.index)]:before.map(i=>i.i);
+        for(const i of order){if(!before[i])continue;const applied=Math.min(remaining,before[i].amount-before[i].paid);c.allocations[i]+=applied;remaining-=applied;}
+        c.paid=Math.min(c.total,c.allocations.reduce((sum,n)=>sum+n,0));
+        if(!balance(c)&&!c.closed){c.closed=p.paymentDate||day();s.history.push({name:c.product,closed:c.closed,due:c.due,grace:c.grace})}
+        else c.next=add(c.start,(Math.floor(c.paid/c.installment)+1)*(c.frequency==='Mensual'?30:15));
+      }
+      save(s);b.closest('.clientModal')?.remove();navigate('Cartera y cobros');showToast('Revisión registrada');return;
+    }
+    if(action==='correction'){modal('Solicitar corrección','<form class="agentForm" data-client-form="correction"><label class="full">Describe la corrección solicitada<textarea name="message" required></textarea></label><div class="full"><button class="btn primary">Enviar a administración</button></div></form>');}
+    if(action==='acceptQuote'){
+      const q=s.quotes.find(x=>String(x.id)===id);if(!q||q.status!=='Aprobada'||q.until<day())return;
+      q.status='Visita confirmada';q.accepted=day();save(s);b.closest('.clientModal')?.remove();invitationDetail(q,true);return;
+    }
+    if(action==='adjustQuote'){
+      const q=s.quotes.find(x=>String(x.id)===id);if(!q)return;
+      modal('Ajustar propuesta','<form class="agentForm" data-client-form="adjustQuote" data-id="'+esc(id)+'">'+
+        field('Entrada ($)','entry','number',q.entry,'required min="0" max="'+(productsFor(s).find(p=>p.name===q.product&&p.shop===q.shop)?.price||Number.MAX_SAFE_INTEGER)+'" step="0.01"')+
+        field('Número de cuotas','count','number',q.count,'required min="1" max="60"')+
+        '<label>Frecuencia<select name="frequency">'+['Diaria','Semanal','Quincenal','Mensual','A convenir'].map(v=>'<option '+(q.frequency===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'+
+        '<div class="full"><button class="btn primary">Enviar ajustes</button></div></form>');return;
+    }
+  });
+  document.addEventListener('submit',async e=>{
+    const f=e.target.closest('[data-client-form]');if(!f)return;
+    e.preventDefault();const d=Object.fromEntries(new FormData(f)),s=read(),type=f.dataset.clientForm;
+    if(type==='details'){
+      Object.assign(s.profile,d);save(s);f.closest('.clientModal')?.remove();
+      const action=pendingAction;pendingAction=null;if(action)action();return;
+    }
+    if(type==='profile'){Object.assign(s.profile,d);save(s);navigate('Mi perfil, usuario y contraseña');showToast('Datos actualizados');return}
+    if(type==='payment'){
+      const c=s.credits.find(x=>String(x.id)===f.dataset.id);if(!c||Number(d.amount)>balance(c))return;
+      const file=d.receipt;if(!file?.size||file.size>1500000){showToast('Adjunta un archivo de hasta 1.5 MB para la demo.');return}
+      const attachment=await new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>resolve('');reader.readAsDataURL(file)});
+      if(!attachment){showToast('No se pudo leer el comprobante.');return}
+      s.payments.push({id:uid(),credit:c.id,index:f.dataset.index||'',shop:c.shop,amount:Number(d.amount),method:d.method,file:file.name,attachment,date:day(),paymentDate:d.paymentDate,status:'Pendiente'});
+    }else if(type==='gallery'){
+      if(shopList.find(p=>p.name===merchantShop)?.plan==='Gratuito')return;
+      let image='';const file=d.photo;
+      if(file?.size){
+        if(file.size>700000){showToast('Usa una foto de hasta 700 KB para la demo.');return}
+        image=await new Promise(resolve=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>resolve('');reader.readAsDataURL(file)});
+        if(!image){showToast('No se pudo leer la foto.');return}
+      }
+      s.gallery.push({id:uid(),name:d.name,price:Number(d.price),desc:d.desc,shop:merchantShop,image,icon:'◇'});
+    }else if(type==='quote'){
+      const p=productsFor(s).find(x=>String(x.id)===f.dataset.id);if(!p)return;
+      if(d.mode==='Crédito directo'&&missingDetails(s)){requestDetails(()=>f.requestSubmit());return}
+      const entry=Number(d.entry),count=Number(d.count);
+      const cash=d.mode==='Contado';
+      s.quotes.push({id:uid(),shop:p.shop,product:p.name,entry:cash?p.price:entry,count:cash?1:count,frequency:d.frequency,mode:d.mode,method:d.method,installment:cash?0:(p.price-entry)/count,status:'Pendiente',date:day()});
+    }else if(type==='adjustQuote'){
+      const q=s.quotes.find(x=>String(x.id)===f.dataset.id),p=productsFor(s).find(x=>x.name===q?.product&&x.shop===q?.shop);if(!q||!p)return;
+      q.entry=Number(d.entry);q.count=Number(d.count);q.frequency=d.frequency;q.installment=(p.price-q.entry)/q.count;q.status='Pendiente';q.note='';q.until='';
+    }else if(type==='saleDraft'){
+      if(!linked(s,merchantShop)||d.due<d.start){showToast('Revisa la vinculación y las fechas.');return}
+      s.saleDrafts.push({id:uid(),shop:merchantShop,product:d.product,total:Number(d.total),count:Number(d.count),frequency:d.frequency,interval:Number(d.interval)||15,method:d.method,start:d.start,due:d.due,grace:Number(d.grace),status:'Pendiente'});
+    }else if(type==='reviewQuote'){
+      const q=s.quotes.find(x=>String(x.id)===f.dataset.id);if(!q)return;
+      Object.assign(q,{status:d.result,until:d.result==='Aprobada'?d.until:'',visit:d.visit,note:d.note});
+    }else if(type==='complaint'){
+      const c=s.credits.find(x=>String(x.id)===d.credit);if(!c)return;
+      s.complaints.push({id:uid(),shop:c.shop,message:d.message,date:day(),status:'Abierto'});
+    }else if(type==='correction')s.corrections.push({message:d.message,date:day(),status:'Pendiente'});
+    else return;
+    save(s);f.closest('.clientModal')?.remove();
+    navigate(type==='gallery'?'Vitrina y catálogo':type==='saleDraft'?'Nueva venta':type==='reviewQuote'?'Solicitudes de clientes':type==='quote'||type==='adjustQuote'?'Cotizaciones enviadas':type==='payment'?'Mis compras actuales activas':type==='complaint'?'Estatus comercial y reclamos':'Mi perfil, usuario y contraseña');
+    showToast('Registro guardado en la demostración');
+  });
+  window.addEventListener('storage',e=>{if(e.key===KEY&&activeAccount)renderDash(activeAccount)});
+})();
