@@ -729,6 +729,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     modal('Tabla de amortización','<h3>'+esc(c.product)+'</h3>'+row('Total',money(c.total))+row('Saldo',money(balance(c)))+rows+(balance(c)?btn('Reportar pago','payment',c.id,'primary'):''));
   }
   function merchant(s,name){
+    const x=shopViews(s,name);if(x!==null)return x;
     const qs=s.quotes.filter(q=>q.shop===merchantShop),ps=s.payments.filter(p=>p.shop===merchantShop),cs=s.complaints.filter(c=>c.shop===merchantShop);
     if(name==='Vitrina y catálogo'){
       const paid=shopList.find(p=>p.name===merchantShop)?.plan!=='Gratuito';
@@ -791,7 +792,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   function quoteForm(s){
     if(!linked(s,merchantShop))return panel('Generar cotización','Solo para clientes vinculados.','<div class="workNotice">Acepta primero la solicitud de vinculación.</div>'+btn('Ver vinculaciones','merchantLinks'));
     setTimeout(()=>recalc(true));
-    return panel('Generar cotización','La fecha final se calcula sola. Puedes ajustar el valor de cada cuota.','<form class="agentForm" id="nvForm"><label>Cliente vinculado<select name="client"><option>'+esc(CLIENT)+'</option></select></label>'+field('Producto o servicio','product','text','','required')+field('Monto total ($)','total','number','','required min="0.01" step="0.01"')+field('Número de cuotas','count','number',4,'required min="1" max="60"')+'<label>Frecuencia<select name="frequency"><option>Diaria</option><option>Semanal</option><option selected>Quincenal</option><option>Mensual</option></select></label><label>Forma de pago<select name="method"><option>Efectivo</option><option>Transferencia</option><option>Cheque a fecha</option><option>Letra de cambio</option></select></label>'+field('Fecha de inicio','start','date',day(),'required')+field('Fecha final acordada','due','date','','readonly')+'<div class="full agentTable" id="nvRows"></div><div class="full workActions"><button class="btn primary">Enviar cotización</button><button type="button" class="btn soft" id="nvPdf">Descargar PDF</button></div></form>');
+    return panel('Generar cotización','La fecha final se calcula sola. Puedes ajustar el valor de cada cuota.','<form class="agentForm" id="nvForm"><label>Buscar cliente vinculado<input name="client" list="nvClients" required autocomplete="off" placeholder="Escribe nombre o cédula"><datalist id="nvClients"><option value="'+esc(CLIENT)+'">Cédula '+esc(s.profile.id)+'</option></datalist></label>'+field('Producto o servicio','product','text','','required')+field('Monto total ($)','total','number','','required min="0.01" step="0.01"')+field('Número de cuotas','count','number',4,'required min="1" max="60"')+'<label>Frecuencia<select name="frequency"><option>Diaria</option><option>Semanal</option><option selected>Quincenal</option><option>Mensual</option></select></label><label>Forma de pago<select name="method"><option>Efectivo</option><option>Transferencia</option><option>Cheque a fecha</option><option>Letra de cambio</option></select></label>'+field('Fecha de inicio','start','date',day(),'required')+field('Fecha final acordada','due','date','','readonly')+'<div class="full agentTable" id="nvRows"></div><div class="full workActions"><button class="btn primary">Enviar cotización</button><button type="button" class="btn soft" id="nvPdf">Descargar PDF</button></div></form>');
   }
   function recalc(reset){
     const f=document.getElementById('nvForm');if(!f)return;
@@ -808,6 +809,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   });
   document.addEventListener('submit',e=>{
     if(e.target.id!=='nvForm')return;e.preventDefault();const f=e.target;
+    if(f.client.value!==CLIENT){showToast('Elige un cliente vinculado de la lista');return}
     if(!recalc()){showToast('Las cuotas deben sumar el total');return}
     const s=read(),values=[...f.querySelectorAll('.payInput')].map(x=>Number(x.value));
     s.quotes.push({id:uid(),shop:merchantShop,product:f.product.value,entry:0,count:values.length,frequency:f.frequency.value,method:'Crédito directo',instrument:f.method.value,installment:values[0],values,status:'Enviada',date:day(),until:add(day(),7),visit:'',note:''});
@@ -845,11 +847,47 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     const rest=cents(f.total.value)-all.slice(0,i+1).reduce((t,x)=>t+cents(x.value),0);if(rest<0){recalc();return}
     const base=Math.floor(rest/next.length);next.forEach((x,k)=>x.value=((k===next.length-1?rest-base*(next.length-1):base)/100).toFixed(2));recalc();
   });
+  const applyProfiles=s=>shopList.forEach(p=>Object.assign(p,s.shopProfiles?.[p.name]?.pub));
+  const limitNotice=s=>Object.entries(s.limits||{}).filter(([,v])=>v>0).map(([shop,v])=>'<div class="visitMessage"><b>'+esc(shop)+' te ofrece un cupo de '+money(v)+'</b></div>').join('');
+  function shopViews(s,name){
+    applyProfiles(s);
+    const shop=merchantShop,info=shopList.find(p=>p.name===shop),credits=s.credits.filter(c=>c.shop===shop),open=credits.filter(c=>balance(c)>0);
+    if(name==='Resumen'){
+      const sum=k=>credits.reduce((t,c)=>t+Number(c[k]),0),qs=s.quotes.filter(q=>q.shop===shop);
+      return '<div class="clientMetrics">'+[['Vendido en crédito',sum('total')],['Recaudado',sum('paid')],['Saldo pendiente',sum('total')-sum('paid')]].map(x=>'<div><small>'+x[0]+'</small><b>'+money(x[1])+'</b></div>').join('')+'</div>'+
+        panel('Solicitudes y gestión realizada','Pendientes por revisar y respuestas ya dadas.',qs.map(q=>'<div class="row"><div><b>'+esc(CLIENT)+'</b><small>'+esc(q.product)+'</small></div>'+pill(q.status,q.status==='Pendiente'?'goldpill':'')+'<button type="button" class="btn '+(q.status==='Pendiente'?'primary':'soft')+'" data-go="Solicitudes de clientes">'+(q.status==='Pendiente'?'Revisar':'Ver')+'</button></div>').join('')||'<p>No hay solicitudes.</p>');
+    }
+    if(name==='Clientes y cupos')return panel('Clientes y cupos','Asignar un cupo es opcional. El cliente lo verá en su perfil.',linked(s,shop)?'<form class="agentForm" data-shopform="limit">'+field(CLIENT+' · cupo ($)','limit','number',s.limits?.[shop]||'','required min="0" step="0.01"')+'<div class="full"><button class="btn primary">Guardar cupo</button></div></form>':'<p>No tienes clientes vinculados.</p>');
+    if(name==='Reporte de cobranza'){
+      if(info.plan!=='Empresarial')return panel('Reporte de cobranza','Disponible solo para el plan Empresarial.','');
+      const sent=(s.collections||[]).filter(r=>r.shop===shop);
+      return panel('Enviar clientes a cobranza','Marca las deudas que quieres que gestionemos.',open.length?'<form data-shopform="collect">'+open.map(c=>'<label class="row"><span><input type="checkbox" name="credit" value="'+esc(c.id)+'"'+(sent.some(r=>r.credit===String(c.id))?' disabled':'')+'> '+esc(CLIENT)+' · '+esc(c.product)+'</span><b>'+money(balance(c))+'</b>'+pill(installments(c).some(q=>q.label==='Vencida')?'Vencida':'Por cobrar')+'</label>').join('')+'<div class="workActions"><button class="btn primary">Enviar a administración</button></div></form>':'<p>No hay saldos pendientes.</p>')+
+        panel('Seguimiento de cobranza','Lo que reporte el asistente asignado.',sent.map(r=>'<div class="row"><span>Enviado el '+date(r.date)+'</span>'+pill('Pendiente de asignar','goldpill')+'</div>').join('')+'<p>Aún no hay llamadas registradas.</p>');
+    }
+    if(name==='Plan, recibos y perfil'){
+      const own=s.shopProfiles?.[shop]?.own||{};
+      const f=(label,k,v,req)=>field(label,k,'text',v||'',req?'required':'');
+      return panel('Perfil del establecimiento','Plan actual: '+info.plan+'. El representante solo lo verá la administración.','<form class="agentForm" data-shopform="profile">'+f('Nombre del establecimiento','name',own.name||shop,1)+f('RUC','ruc',info.ruc,1)+f('Representante o encargado','contact',own.contact,1)+f('Teléfono','phone',info.phone,1)+f('Dirección','address',info.address,1)+f('Página web','web',info.web)+f('Redes sociales','social',info.social)+f('Ubicación GPS','gps',info.gps)+'<div class="full workActions"><button class="btn primary">Guardar perfil</button><button type="button" class="btn soft" data-gps>Usar mi ubicación</button></div></form>')+panel('Recibos','Los envía la administración cuando registra tu pago.','<p>Aún no tienes recibos.</p>');
+    }
+    return null;
+  }
+  document.addEventListener('submit',e=>{
+    const f=e.target,kind=f.dataset.shopform;if(!kind)return;e.preventDefault();
+    const s=read(),shop=merchantShop,d=Object.fromEntries(new FormData(f));
+    if(kind==='limit'){(s.limits=s.limits||{})[shop]=Number(d.limit)}
+    else if(kind==='collect'){const ids=new FormData(f).getAll('credit');if(!ids.length){showToast('Marca al menos una deuda');return}(s.collections=s.collections||[]).push(...ids.map(credit=>({shop,credit,date:day()})))}
+    else{const {name,contact,...pub}=d;(s.shopProfiles=s.shopProfiles||{})[shop]={pub,own:{name,contact}}}
+    save(s);navigate({limit:'Clientes y cupos',collect:'Reporte de cobranza',profile:'Plan, recibos y perfil'}[kind]);showToast('Guardado (demostración)');
+  });
+  document.addEventListener('click',e=>{
+    const go=e.target.closest('[data-go]');if(go){navigate(go.dataset.go);return}
+    if(e.target.closest('[data-gps]'))navigator.geolocation.getCurrentPosition(p=>{e.target.closest('form').gps.value=p.coords.latitude.toFixed(5)+', '+p.coords.longitude.toFixed(5)},()=>showToast('No se pudo obtener la ubicación'));
+  });
   function navigate(name){
     const r=activeAccount?.name,s=read();let html=null;
     if(r==='Cliente'){
       const views={'Mis compras actuales activas':overview,'Cotizaciones enviadas':quotes,'Buscador de artículos y ofertas':catalogue,'Directorio de establecimientos':directory,'Estatus comercial y reclamos':x=>statusView(x)+complaintView(x),'Mi perfil, usuario y contraseña':profile,'Invitar a otro cliente':inviteView};
-      if(views[name])html=views[name](s);
+      if(views[name])html=(name==='Mis compras actuales activas'?limitNotice(s):'')+views[name](s);
     }else if(r==='Establecimiento')html=merchant(s,name);
     else if(['Administrador general','Subadministrador'].includes(r)&&name==='Acuerdos de venta'){
       html=panel('Acuerdos de venta','Revisa las condiciones propuestas por los establecimientos.',
