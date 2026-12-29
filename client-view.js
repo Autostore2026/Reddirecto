@@ -50,9 +50,10 @@
   function installments(c){
     const step=steps[c.frequency]||Number(c.interval)||15;
     return Array.from({length:c.count},(_,i)=>{
-      const amount=Math.max(0,Math.min(c.installment,c.total-i*c.installment));
+      const manual=c.schedule?.[i];
+      const amount=manual?manual.amount:Math.max(0,Math.min(c.installment,c.total-i*c.installment));
       const paid=c.allocations?Math.min(amount,Number(c.allocations[i]||0)):Math.min(amount,Math.max(0,c.paid-i*c.installment));
-      const due=i===c.count-1?c.due:add(c.start,(i+1)*step);
+      const due=manual?manual.due:i===c.count-1?c.due:add(c.start,(i+1)*step);
       const days=Math.round((new Date(due+'T12:00:00')-new Date(day()+'T12:00:00'))/86400000);
       return {i,amount,paid,due,days,label:paid>=amount?'Cuota cancelada':days<0?'Vencida':days===0?'Hoy':'Por vencer'};
     });
@@ -89,9 +90,10 @@
       }else{
         const graceEnd=add(h.due,h.grace||0),within=h.closed<=graceEnd;
         if(h.closed>add(graceEnd,30)){stars=0;recovery=0;penalty=true;last='Bronce'}
-        else{const hadGold=last==='Oro';stars=Math.max(0,Math.min(stars-2,hadGold?4:Infinity));recovery=0;penalty=true;last=hadGold||within?'Plata':'Bronce'}
+        else{const hadGold=stars>=5;stars=Math.max(0,stars-2);recovery=0;penalty=true;last=stars>=5?'Oro':hadGold||within?'Plata':'Bronce'}
       }
     });
+    if(!stars)last='Bronce';
     return {name:last,stars,recovery,penalty,detail:last==='Oro'?'Tu historial refleja compras pagadas antes del vencimiento final.':last==='Plata'?'Puedes recuperar estrellas completando compras a crédito antes de la fecha final.':'Esta es tu categoría inicial o después de saldar una deuda fuera del plazo de gracia.'};
   }
   function star(gold){
@@ -99,13 +101,14 @@
     return '<svg viewBox="0 0 24 24" aria-hidden="true">'+(gold?'<defs><linearGradient id="'+id+'" x1="0" y1="0" x2="0.2" y2="1"><stop offset="0" stop-color="#fff8bf"/><stop offset=".36" stop-color="#ffd53d"/><stop offset=".7" stop-color="#d28a00"/><stop offset="1" stop-color="#ffcc35"/></linearGradient></defs>':'')+
       '<path d="M12 2 15.1 8.4 22.2 9.4 17.1 14.4 18.3 21.5 12 18.1 5.7 21.5 6.9 14.4 1.8 9.4 8.9 8.4Z" fill="'+fill+'"/></svg>';
   }
-  const badge=s=>{const st=status(s),stars=Math.min(20,Math.max(0,st.stars));return '<div class="clientBadge '+st.name.toLowerCase()+'"><span>Cliente '+esc(st.name)+'</span>'+(stars?'<b class="badgeStars" role="img" aria-label="'+st.stars+' estrellas">'+Array.from({length:stars},()=>star(st.name==='Oro')).join('')+(st.stars>20?' +'+(st.stars-20):'')+'</b>':'<b>Sin estrellas</b>')+'</div>'};
+  const bar=st=>{const w=st.name==='Rojo'?10:!st.stars?22:Math.min(100,st.stars*20),c={Rojo:'#c9272c',Bronce:'#a7663b',Plata:'#a8b3c4',Oro:'#1f9d55'}[st.name];return '<div class="nivel" role="img" aria-label="Nivel de crédito '+st.name+'"><i style="width:'+w+'%;background:'+c+'"></i></div>'};
+  const badge=s=>{const st=status(s),stars=Math.min(20,Math.max(0,st.stars));return '<div class="clientBadge '+st.name.toLowerCase()+'"><span>Cliente '+esc(st.name)+'</span>'+(stars?'<b class="badgeStars" role="img" aria-label="'+st.stars+' estrellas">'+Array.from({length:stars},()=>star(st.name==='Oro')).join('')+(st.stars>20?' +'+(st.stars-20):'')+'</b>':'<b>Sin estrellas</b>')+'</div>'+bar(st)};
   function creditCard(c){
     const paidPct=Math.round(c.paid/c.total*100);
     return '<details class="clientCredit purchaseDetail"><summary><div class="clientCardTop"><div><span class="clientKicker">'+esc(c.shop)+'</span><h3>'+esc(c.product)+'</h3></div>'+pill(balance(c)?'Activa':'Pagado',balance(c)?'':'goldpill')+'</div>'+
       '<div class="clientAmounts"><div><small>Inicio de compra</small><b>'+date(c.start)+'</b></div><div><small>Fecha final</small><b>'+date(c.due)+'</b></div><div><small>Saldo pendiente</small><b>'+money(balance(c))+'</b></div></div>'+
       '<div class="bar"><i style="width:'+Math.min(100,paidPct)+'%"></i></div><small>'+paidPct+'% pagado · Desplegar tabla de amortización</small></summary>'+
-      '<div class="installmentList">'+installments(c).map(i=>'<div class="row"><div><b>Cuota '+(i.i+1)+'</b><small>Vence '+date(i.due)+(i.paid>=i.amount?'':i.days>0?' · Faltan '+i.days+' días':i.days<0?' · '+Math.abs(i.days)+' días de atraso':' · Vence hoy')+'</small></div><b>'+money(i.amount)+'</b>'+pill(i.label,i.label==='Vencida'?'redpill':i.label==='Hoy'?'goldpill':'')+
+      '<div class="clientActions" style="padding:0 17px"><button type="button" class="btn soft" data-stmt="view" data-id="'+esc(c.id)+'">Ver estado de cuenta</button></div><div class="installmentList">'+installments(c).map(i=>'<div class="row"><div><b>Cuota '+(i.i+1)+'</b><small>Vence '+date(i.due)+(i.paid>=i.amount?'':i.days>0?' · Faltan '+i.days+' días':i.days<0?' · '+Math.abs(i.days)+' días de atraso':' · Vence hoy')+'</small></div><b>'+money(i.amount)+'</b>'+pill(i.label,i.label==='Vencida'?'redpill':i.label==='Hoy'?'goldpill':'')+
         (i.paid<i.amount?btn('Realizar el pago','payment',c.id+':'+i.i,'primary'):'')+'</div>').join('')+'</div>'+
       '<p>Frecuencia '+esc(c.frequency)+' · Forma de pago '+esc(c.method||'Según acuerdo con el establecimiento')+' · Gracia '+esc(c.grace)+' días</p></details>';
   }
@@ -158,7 +161,7 @@
     '<label class="clientSearch">Buscar establecimiento<input id="directorySearch" placeholder="Nombre o ciudad"></label><div class="clientCards">'+shopList.map(p=>
       '<article class="clientCredit" data-shop-text="'+esc((p.name+' '+p.city).toLowerCase())+'"><span class="clientKicker">'+esc(p.city)+'</span><h3>'+esc(p.name)+'</h3><p>'+esc(p.address)+'</p>'+
       (linked(s,p.name)?pill('Vinculado'):s.links.some(l=>l.shop===p.name&&l.status==='Pendiente')?pill('Solicitud pendiente','goldpill'):pill('Afiliado a la red'))+
-      '<div class="clientActions">'+btn('Ver información','shop',p.name)+'</div></article>').join('')+'</div>');}
+      '<div class="clientActions">'+btn('Ver información','shop',p.name)+(s.links.some(l=>l.shop===p.name&&['Pendiente','Vinculado'].includes(l.status))?'':btn('Solicitar vinculación','requestLink',p.name,'primary'))+'</div>'+passControl(s,p.name)+'</article>').join('')+'</div>');}
   const inviteText='Te invito a conocer Directo Ecuador. Afíliate gratis para descubrir comercios y ofertas, enviar propuestas de compra y consultar tus cuotas y pagos desde tu perfil.';
   function inviteView(){
     const link=location.protocol==='https:'||location.protocol==='http:'?location.origin+location.pathname:'';
@@ -251,30 +254,103 @@
         ls.length?ls.map(l=>'<div class="row"><b>'+esc(CLIENT)+'</b>'+pill(l.status,l.status==='Pendiente'?'goldpill':'')+
           (l.status==='Pendiente'?btn('Aceptar','acceptLink',l.shop,'primary')+' '+btn('Rechazar','rejectLink',l.shop):'')+'</div>').join(''):'<p>No hay solicitudes.</p>');
     }
-    if(name==='Estatus Comercial'){
-      const allowed=shopList.find(p=>p.name===merchantShop)?.plan!=='Gratuito';
-      return panel('Estatus del cliente','Consulta de demostración para el establecimiento.',
-        linked(s,merchantShop)?'<div class="row"><b>'+esc(CLIENT)+'</b>'+(allowed?badge(s):pill('Vinculado'))+'</div>':'<p>El cliente aún no está vinculado.</p>');
-    }
-    if(name==='Nueva venta'){
-      if(!linked(s,merchantShop))return panel('Nueva venta','La compra requiere un cliente vinculado.','<div class="workNotice">Acepta primero la solicitud de vinculación.</div>'+btn('Ver vinculaciones','merchantLinks'));
-      return panel('Proponer condiciones de venta','El establecimiento registra el calendario para revisión de administración.',
-        '<form class="agentForm" data-client-form="saleDraft">'+field('Producto o servicio','product','text','','required')+
-        field('Monto total ($)','total','number','','required min="0.01" step="0.01"')+
-        field('Número de cuotas','count','number',4,'required min="1" max="60"')+
-        '<label>Frecuencia<select name="frequency"><option>Diaria</option><option>Semanal</option><option selected>Quincenal</option><option>Mensual</option><option>A convenir</option></select></label>'+
-        field('Intervalo personalizado en días','interval','number',15,'min="1" max="365"')+
-        '<label>Forma de pago<select name="method"><option>Efectivo</option><option>Transferencia</option><option>Cheque a fecha</option><option>Letra de cambio</option><option>Otro</option></select></label>'+
-        field('Fecha de inicio','start','date',day(),'required')+field('Fecha final acordada','due','date',add(day(),60),'required readonly')+
-        field('Días de gracia','grace','number',5,'required min="0" max="90"')+
-        '<div class="full"><button class="btn primary">Enviar condiciones a administración</button></div></form>'+
-        s.saleDrafts.filter(d=>d.shop===merchantShop).map(d=>'<div class="row"><b>'+esc(d.product)+'</b>'+pill(d.status,'goldpill')+'</div>').join(''));
-    }
+    if(name==='Estatus Comercial')return statusSearchShop(s);
+    if(name==='Nueva venta')return quoteForm(s);
     if(name==='Solicitudes de clientes')return panel('Solicitudes de clientes','Revisa las propuestas recibidas del comprador.',qs.length?qs.map(q=>'<div class="row"><div><b>'+esc(CLIENT)+' · '+esc(q.product)+'</b><small>'+money(q.entry)+' de entrada · '+q.count+' cuotas de '+money(q.installment)+'</small></div>'+pill(q.status,'goldpill')+(q.status==='Pendiente'?btn('Revisar','reviewQuote',q.id):'')+'</div>').join(''):'<p>No hay solicitudes recibidas.</p>');
-    if(name==='Cartera y cobros')return panel('Comprobantes recibidos','Revisa el pago antes de actualizar la cartera.',ps.length?ps.map(p=>'<div class="row"><div><b>'+esc(CLIENT)+' · '+money(p.amount)+'</b><small>'+esc(p.file||'Pago reportado')+' · '+date(p.date)+'</small></div>'+pill(p.status,p.status==='Pendiente'?'goldpill':'')+(p.status==='Pendiente'?btn('Revisar pago','reviewPayment',p.id):'')+'</div>').join(''):'<p>No hay comprobantes pendientes.</p>')+
+    if(name==='Cartera y cobros')return panel('Estados de cuenta','Edita cuotas y abonos.',s.credits.filter(c=>c.shop===merchantShop).map(c=>'<div class="row"><span>'+esc(c.product)+' · Saldo '+money(balance(c))+'</span><button type="button" class="btn soft" data-stmt="edit" data-id="'+esc(c.id)+'">Editar estado de cuenta</button></div>').join('')||'<p>Sin compras registradas.</p>')+panel('Comprobantes recibidos','Revisa el pago antes de actualizar la cartera.',ps.length?ps.map(p=>'<div class="row"><div><b>'+esc(CLIENT)+' · '+money(p.amount)+'</b><small>'+esc(p.file||'Pago reportado')+' · '+date(p.date)+'</small></div>'+pill(p.status,p.status==='Pendiente'?'goldpill':'')+(p.status==='Pendiente'?btn('Revisar pago','reviewPayment',p.id):'')+'</div>').join(''):'<p>No hay comprobantes pendientes.</p>')+
       panel('Reclamos del cliente','Seguimiento de pagos reportados.',cs.map(c=>'<div class="row"><div><b>'+esc(c.message)+'</b><small>'+date(c.date)+'</small></div>'+pill(c.status,'goldpill')+'</div>').join('')||'<p>No hay reclamos.</p>');
     return null;
   }
+  const isPaid=()=>shopList.find(p=>p.name===merchantShop)?.plan!=='Gratuito';
+  const passValid=(s,shop)=>(s.passes?.[shop]||'')>=day();
+  const upToDate=s=>!s.credits.some(c=>installments(c).some(q=>q.due<day()&&q.paid<q.amount));
+  function statusSearchShop(s){return panel('Estatus comercial','Busca por nombre o cédula a clientes vinculados. Para afiliados sin vinculación escribe el nombre completo o la cédula completa.','<label class="clientSearch">Buscar cliente<input id="nvSearch" placeholder="Nombre o cédula"></label><div id="nvResult"></div>')}
+  function findClient(s,q){
+    const l=linked(s,merchantShop),name=CLIENT.toLowerCase(),id=String(s.profile.id);
+    if(!(l?q.length>=3&&(name.includes(q)||id.includes(q)):q===name||q===id))return q.length<3?'':'<p>Sin resultados.</p>';
+    if(!l)return '<div class="row"><b>'+esc(CLIENT)+'</b>'+pill('Cliente afiliado a la red')+'</div>';
+    const head='<div class="row"><b>'+esc(CLIENT)+'</b><span>Cédula '+esc(id)+'</span></div>'+pill('Vinculado');
+    if(!isPaid())return head;
+    if(passValid(s,merchantShop)&&['Oro','Plata'].includes(status(s).name)&&upToDate(s))return head+badge(s)+'<p>Pase vigente hasta '+date(s.passes[merchantShop])+'</p>';
+    return head+'<p><b>Sin pase adjunto</b></p>'+(s.passAsk?.[merchantShop]?pill('Pase solicitado'):'<button type="button" class="btn primary" data-pass="ask">Solicitar pase</button>');
+  }
+  function passControl(s,shop){
+    if(shopList.find(p=>p.name===shop)?.plan==='Gratuito')return '';
+    const b=(a,t)=>'<button type="button" class="btn soft" data-pass="'+a+'" data-shop="'+esc(shop)+'">'+t+'</button>';
+    if(passValid(s,shop))return '<div class="clientActions">'+pill('Pase compartido hasta '+date(s.passes[shop]))+b('stop','Dejar de compartir')+'</div>';
+    return '<div class="clientActions">'+(s.passAsk?.[shop]?'<b>Este comercio solicita tu Pase</b>'+b('send','Enviar')+b('no','No enviar'):b('send','Compartir mi Pase de confianza (30 días)'))+'</div>';
+  }
+  function sharePass(s,shop){(s.passes=s.passes||{})[shop]=add(day(),30);if(s.passAsk)delete s.passAsk[shop]}
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-pass]');if(!b)return;const s=read(),a=b.dataset.pass,shop=b.dataset.shop||merchantShop;
+    if(a==='ask')(s.passAsk=s.passAsk||{})[shop]=true;
+    else if(a==='send')sharePass(s,shop);
+    else{if(s.passes)delete s.passes[shop];if(s.passAsk)delete s.passAsk[shop]}
+    save(s);
+    if(a==='ask'){document.getElementById('nvResult').innerHTML=findClient(s,document.getElementById('nvSearch').value.trim().toLowerCase())}else navigate('Directorio de establecimientos');
+  });
+  document.addEventListener('submit',e=>{
+    const f=e.target;if(!f.matches('[data-client-form="quote"]')||!f.elements.pass?.checked)return;
+    const shop=f.dataset.shop;setTimeout(()=>{const s=read();sharePass(s,shop);save(s)});
+  },true);
+  const nextDate=(start,f,n)=>{if(f!=='Mensual')return add(start,n*({Diaria:1,Semanal:7,Quincenal:15}[f]));const d=new Date(start+'T12:00:00'),dd=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+n);d.setDate(Math.min(dd,new Date(d.getFullYear(),d.getMonth()+1,0).getDate()));return d.toLocaleDateString('en-CA')};
+  function quoteForm(s){
+    if(!linked(s,merchantShop))return panel('Generar cotización','Solo para clientes vinculados.','<div class="workNotice">Acepta primero la solicitud de vinculación.</div>'+btn('Ver vinculaciones','merchantLinks'));
+    setTimeout(()=>recalc(true));
+    return panel('Generar cotización','La fecha final se calcula sola. Puedes ajustar el valor de cada cuota.','<form class="agentForm" id="nvForm"><label>Cliente vinculado<select name="client"><option>'+esc(CLIENT)+'</option></select></label>'+field('Producto o servicio','product','text','','required')+field('Monto total ($)','total','number','','required min="0.01" step="0.01"')+field('Número de cuotas','count','number',4,'required min="1" max="60"')+'<label>Frecuencia<select name="frequency"><option>Diaria</option><option>Semanal</option><option selected>Quincenal</option><option>Mensual</option></select></label><label>Forma de pago<select name="method"><option>Efectivo</option><option>Transferencia</option><option>Cheque a fecha</option><option>Letra de cambio</option></select></label>'+field('Fecha de inicio','start','date',day(),'required')+field('Fecha final acordada','due','date','','readonly')+'<div class="full agentTable" id="nvRows"></div><div class="full workActions"><button class="btn primary">Enviar cotización</button><button type="button" class="btn soft" id="nvPdf">Descargar PDF</button></div></form>');
+  }
+  function recalc(reset){
+    const f=document.getElementById('nvForm');if(!f)return;
+    const total=Math.round(Number(f.total.value)*100),n=Math.min(60,Math.max(1,Math.floor(Number(f.count.value))||1)),start=f.start.value||day();
+    f.due.value=nextDate(start,f.frequency.value,n);
+    if(reset){const base=Math.floor(total/n);document.getElementById('nvRows').innerHTML='<table class="table"><tr><th>Cuota</th><th>Fecha</th><th>Valor ($)</th></tr>'+Array.from({length:n},(_,i)=>'<tr><td>'+(i+1)+'</td><td>'+date(nextDate(start,f.frequency.value,i+1))+'</td><td><input class="payInput" type="number" step="0.01" min="0" value="'+((i===n-1?total-base*(n-1):base)/100).toFixed(2)+'"></td></tr>').join('')+'</table><p id="nvSum"></p>'}
+    const sum=[...f.querySelectorAll('.payInput')].reduce((a,x)=>a+Math.round(Number(x.value)*100),0);
+    document.getElementById('nvSum').textContent=sum===total?'Las cuotas suman '+money(total/100):'Atención: las cuotas suman '+money(sum/100)+' y el total es '+money(total/100);
+    return sum===total&&total>0;
+  }
+  document.addEventListener('input',e=>{
+    if(e.target.id==='nvSearch'){const s=read(),q=e.target.value.trim().toLowerCase();document.getElementById('nvResult').innerHTML=findClient(s,q)}
+    else if(e.target.closest('#nvForm'))recalc(!e.target.classList.contains('payInput')&&e.target.name!=='product');
+  });
+  document.addEventListener('submit',e=>{
+    if(e.target.id!=='nvForm')return;e.preventDefault();const f=e.target;
+    if(!recalc()){showToast('Las cuotas deben sumar el total');return}
+    const s=read(),values=[...f.querySelectorAll('.payInput')].map(x=>Number(x.value));
+    s.quotes.push({id:uid(),shop:merchantShop,product:f.product.value,entry:0,count:values.length,frequency:f.frequency.value,method:'Crédito directo',instrument:f.method.value,installment:values[0],values,status:'Enviada',date:day(),until:add(day(),7),visit:'',note:''});
+    save(s);showToast('Cotización enviada al cliente (demostración)');
+  });
+  document.addEventListener('click',e=>{
+    if(e.target.id!=='nvPdf')return;const f=document.getElementById('nvForm');
+    if(!f.reportValidity())return;if(!recalc()){showToast('Las cuotas deben sumar el total');return}
+    let p=document.getElementById('printSheet');if(!p){p=document.createElement('div');p.id='printSheet';document.body.appendChild(p)}
+    const t=document.getElementById('nvRows').cloneNode(true);t.querySelectorAll('input').forEach(x=>x.replaceWith(money(x.value)));
+    p.innerHTML='<h1>Cotización</h1><h2>'+esc(merchantShop)+'</h2><p>Cliente: '+esc(CLIENT)+'<br>Producto: '+esc(f.product.value)+'<br>Total: '+money(f.total.value)+' · '+esc(f.frequency.value)+' · '+esc(f.method.value)+'<br>Fecha final: '+date(f.due.value)+'</p>'+t.innerHTML;
+    window.print();
+  });
+  const cents=v=>Math.round(Number(v)*100);
+  function statement(c,edit){
+    const inp=(t,v,k)=>edit?'<input class="payInput" data-k="'+k+'" type="'+t+'"'+(t==='number'?' min="0" step="0.01"':'')+' value="'+v+'">':(t==='date'?date(v):money(v));
+    return '<h2>Estado de cuenta</h2><p>'+esc(CLIENT)+' · '+esc(c.shop)+'<br>'+esc(c.product)+' · Fecha de corte '+date(day())+'</p><div class="agentTable"><table class="table"><tr><th>Cuota</th><th>Fecha</th><th>Valor</th><th>Abonado</th><th>Pendiente</th><th>Estado</th></tr>'+installments(c).map(q=>'<tr class="cuota"><td>'+(q.i+1)+'</td><td>'+inp('date',q.due,'due')+'</td><td>'+inp('number',q.amount.toFixed(2),'amount')+'</td><td>'+inp('number',q.paid.toFixed(2),'paid')+'</td><td>'+money(q.amount-q.paid)+'</td><td>'+(q.paid>=q.amount?'Cancelada':q.due<day()?'Vencida':q.paid>0?'Abono parcial':'Pendiente')+'</td></tr>').join('')+'</table></div><div class="payTotals"><div><span>Total</span><span>'+money(c.total)+'</span></div><div><span>Cancelado</span><span>'+money(c.paid)+'</span></div><div><span>Saldo pendiente</span><span>'+money(balance(c))+'</span></div></div>';
+  }
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-stmt]');if(!b)return;const s=read(),a=b.dataset.stmt,c=s.credits.find(x=>String(x.id)===b.dataset.id);if(!c)return;
+    if(a==='view'||a==='edit'){modal('Estado de cuenta',statement(c,a==='edit')+'<div class="workActions">'+(a==='edit'?'<button type="button" class="btn primary" data-stmt="save" data-id="'+esc(c.id)+'">Guardar cambios</button>':'<button type="button" class="btn primary" data-stmt="pdf" data-id="'+esc(c.id)+'">Descargar PDF</button>')+'<button type="button" class="btn soft" data-stmt="close" data-id="'+esc(c.id)+'">Cerrar</button></div>');return}
+    if(a==='close'){b.closest('.clientModal').remove();return}
+    if(a==='pdf'){let p=document.getElementById('printSheet');if(!p){p=document.createElement('div');p.id='printSheet';document.body.appendChild(p)}p.innerHTML=statement(c,false);window.print();return}
+    const rows=[...b.closest('.clientModal').querySelectorAll('.cuota')].map(r=>({due:r.querySelector('[data-k=due]').value,amount:cents(r.querySelector('[data-k=amount]').value),paid:cents(r.querySelector('[data-k=paid]').value)}));
+    if(rows.some(r=>!r.due||r.amount<0||r.paid<0||r.paid>r.amount)){showToast('Revisa fechas y valores: el abono no puede superar la cuota');return}
+    if(rows.reduce((t,r)=>t+r.amount,0)!==cents(c.total)){showToast('Las cuotas deben seguir sumando '+money(c.total));return}
+    c.schedule=rows.map(r=>({due:r.due,amount:r.amount/100}));c.allocations=rows.map(r=>r.paid/100);
+    c.total=rows.reduce((t,r)=>t+r.amount,0)/100;c.paid=rows.reduce((t,r)=>t+r.paid,0)/100;c.due=rows[rows.length-1].due;
+    save(s);b.closest('.clientModal').remove();navigate('Cartera y cobros');showToast('Estado de cuenta actualizado');
+  });
+  // Cotización: al cambiar una cuota, el resto se reparte entre las siguientes
+  document.addEventListener('change',e=>{
+    const f=e.target.closest('#nvForm');if(!f||!e.target.classList.contains('payInput'))return;
+    const all=[...f.querySelectorAll('.payInput')],i=all.indexOf(e.target),next=all.slice(i+1);if(!next.length)return;
+    const rest=cents(f.total.value)-all.slice(0,i+1).reduce((t,x)=>t+cents(x.value),0);if(rest<0){recalc();return}
+    const base=Math.floor(rest/next.length);next.forEach((x,k)=>x.value=((k===next.length-1?rest-base*(next.length-1):base)/100).toFixed(2));recalc();
+  });
   function navigate(name){
     const r=activeAccount?.name,s=read();let html=null;
     if(r==='Cliente'){
@@ -438,7 +514,7 @@
     }
     function openQuote(p){
       document.querySelector('.clientModal')?.remove();
-      modal('Simular compra','<h3>'+esc(p.name)+'</h3><p>'+esc(p.shop)+' · Precio '+money(p.price)+'</p><form class="agentForm" data-client-form="quote" data-id="'+esc(p.id)+'">'+
+      modal('Simular compra','<h3>'+esc(p.name)+'</h3><p>'+esc(p.shop)+' · Precio '+money(p.price)+'</p><form class="agentForm" data-client-form="quote" data-id="'+esc(p.id)+'" data-shop="'+esc(p.shop)+'">'+(shopList.find(x=>x.name===p.shop)?.plan==='Gratuito'?'':'<label class="full"><span><input type="checkbox" name="pass"> Adjuntar mi Pase de confianza (30 días, solo para este comercio)</span></label>')+
         '<label>Modalidad<select name="mode"><option>Crédito directo</option><option>Contado</option><option>Otro</option></select></label>'+
         field('Entrada ($)','entry','number',0,'required min="0" max="'+p.price+'" step="0.01"')+field('Número de cuotas','count','number',4,'required min="1" max="60"')+
         '<label>Frecuencia<select name="frequency"><option>Semanal</option><option>Quincenal</option><option>Mensual</option><option>Diaria</option><option>A convenir</option></select></label><label>Forma de pago<select name="method"><option>Transferencia</option><option>Efectivo</option><option>Cheque a fecha</option><option>Letra de cambio</option><option>Otro</option></select></label><div class="full quotePreview"></div><div class="full"><button class="btn primary">Enviar cotización</button></div></form>');
