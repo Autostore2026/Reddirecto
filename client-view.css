@@ -70,3 +70,5 @@
 .quotePreview details p{font-size:.92rem;margin:8px 0}
 @media(max-width:650px){.proposalRow{align-items:flex-start;flex-direction:column}.clientBadge .badgeStars i{font-size:1.35em}}
 .nivel{flex-basis:100%;width:100%;min-width:220px;height:14px;border-radius:99px;background:#e3e6ec;overflow:hidden;margin:8px 0}.nivel i{display:block;height:100%}
+.detailArt .clientProductArt,.detailArt .catalogPhoto{height:220px;font-size:6rem;object-fit:contain}
+.agentForm input[type=checkbox]{width:20px;height:20px;min-height:0;vertical-align:middle;margin-right:6px}
