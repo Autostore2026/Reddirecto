@@ -75,3 +75,4 @@
 .est{display:inline-block;padding:4px 11px;border-radius:99px;font-weight:800;font-size:.85rem;-webkit-print-color-adjust:exact;print-color-adjust:exact}.est.late{background:#c9272c;color:#fff}.est.today{background:#ffe14d;color:#3d3000}.est.next{background:#f68b1f;color:#271400}.est.ok{background:#15803d;color:#fff}
 .dueCard{text-align:left;border:2px solid #f68b1f;border-radius:16px;padding:17px;background:#fff3e6;cursor:pointer}.dueCard.today{border-color:#d9b500;background:#fff6b8}.dueCard.late{border-color:#c9272c;background:#ffe3e3}
 .nvDate{border:1px solid #cdd3de;border-radius:10px;padding:9px;min-width:145px}
+.legalBox{white-space:pre-wrap;max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:12px;background:#f8f9fb;margin:8px 0}.check{display:block;margin:8px 0}.legalEdit{display:block;font-weight:700;margin:12px 0}.legalEdit textarea{width:100%;margin-top:6px;padding:10px;font-weight:400}

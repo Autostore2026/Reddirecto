@@ -270,7 +270,7 @@
     if(!l)return '<div class="row"><b>'+esc(CLIENT)+'</b>'+pill('Cliente afiliado a la red')+'</div>';
     const head='<div class="row"><b>'+esc(CLIENT)+'</b><span>Cédula '+esc(id)+'</span></div>'+pill('Vinculado');
     if(!isPaid())return head;
-    if(passValid(s,merchantShop)&&['Oro','Plata'].includes(status(s).name)&&upToDate(s))return head+badge(s)+'<p>Pase vigente hasta '+date(s.passes[merchantShop])+'</p>';
+    if(passValid(s,merchantShop)&&status(s).name)return head+badge(s)+'<p>Pase vigente hasta '+date(s.passes[merchantShop])+'</p>';
     return head+'<p><b>Sin pase adjunto</b></p>'+(s.passAsk?.[merchantShop]?pill('Pase solicitado'):'<button type="button" class="btn primary" data-pass="ask">Solicitar pase</button>');
   }
   function passControl(s,shop){
@@ -375,7 +375,7 @@
     if(name==='Plan, recibos y perfil'){
       const own=s.shopProfiles?.[shop]?.own||{};
       const f=(label,k,v,req)=>field(label,k,'text',v||'',req?'required':'');
-      return panel('Perfil del establecimiento','Plan actual: '+info.plan+'. El representante solo lo verá la administración.','<form class="agentForm" data-shopform="profile">'+f('Nombre del establecimiento','name',own.name||shop,1)+f('RUC','ruc',info.ruc,1)+f('Representante o encargado','contact',own.contact,1)+f('Teléfono','phone',info.phone,1)+f('Dirección','address',info.address,1)+f('Página web','web',info.web)+f('Redes sociales','social',info.social)+f('Ubicación GPS','gps',info.gps)+'<div class="full workActions"><button class="btn primary">Guardar perfil</button><button type="button" class="btn soft" data-gps>Usar mi ubicación</button></div></form>')+panel('Recibos','Los envía la administración cuando registra tu pago.','<p>Aún no tienes recibos.</p>');
+      return panel('Perfil del establecimiento','Plan actual: '+info.plan+'. El representante solo lo verá la administración.','<form class="agentForm" data-shopform="profile">'+f('Nombre del establecimiento','name',own.name||shop,1)+f('Razón social','legalName',info.legalName,1)+f('RUC','ruc',info.ruc,1)+f('Representante o encargado','contact',own.contact,1)+f('Teléfono','phone',info.phone,1)+f('Dirección','address',info.address,1)+f('Página web','web',info.web)+f('Redes sociales','social',info.social)+f('Ubicación GPS','gps',info.gps)+'<div class="full">'+box(legalText(s,'shop',shop))+'<label class="check"><input type="checkbox" required> Acepto este acuerdo.</label></div><div class="full workActions"><button class="btn primary">Guardar perfil</button><button type="button" class="btn soft" data-gps>Usar mi ubicación</button></div></form>')+panel('Recibos','Los envía la administración cuando registra tu pago.','<p>Aún no tienes recibos.</p>');
     }
     return null;
   }
@@ -392,7 +392,61 @@
     const du=e.target.closest('[data-due]');if(du){document.querySelectorAll('[data-duelist]').forEach(x=>x.hidden=x.dataset.duelist!==du.dataset.due);return}
     if(e.target.closest('[data-gps]'))navigator.geolocation.getCurrentPosition(p=>{e.target.closest('form').gps.value=p.coords.latitude.toFixed(5)+', '+p.coords.longitude.toFixed(5)},()=>showToast('No se pudo obtener la ubicación'));
   });
+  const LEGAL={
+terms:['Términos y condiciones',`BORRADOR PENDIENTE DE REVISIÓN LEGAL
+
+Directo es operada por [razón social o titular], RUC [RUC], domicilio [dirección], correo [correo].
+
+Qué hace Directo: conecta a clientes con establecimientos afiliados para consultar productos, enviar solicitudes, recibir cotizaciones y dar seguimiento a las cuotas.
+Qué no hace: no vende los productos, no presta dinero, no otorga crédito ni aprueba compras. Cada establecimiento decide si vende, precio, plazo y condiciones.
+
+El establecimiento responde por sus productos, precios, entregas, garantías, devoluciones, facturas, contratos, cobros y el uso de los datos que recibe.
+Directo responde por el funcionamiento de la plataforma, la protección de los datos que trata, las obligaciones que la ley le imponga y la forma en que realice la cobranza que se le encargue.
+
+El cliente entrega información veraz, cuida su contraseña y cumple lo acordado. Solo pueden registrarse mayores de 18 años.
+Los cambios se avisarán en la plataforma y por correo; si se necesita una nueva autorización, se pedirá antes. Se aplican las leyes de Ecuador. Nada limita los derechos del consumidor ni del titular de datos.`],
+privacy:['Política de privacidad',`BORRADOR PENDIENTE DE REVISIÓN LEGAL
+
+Directo es responsable de los datos de registro, el historial en la plataforma y la categoría del cliente. Cada establecimiento es responsable de la información adicional que pide para una compra; Directo la recibe, almacena y entrega por cuenta de él, sin venderla ni usarla para otros fines.
+
+Datos: nombres, cédula, nacionalidad, ciudad, teléfono, correo, WhatsApp; al comprar: domicilio, GPS (opcional) y referencias; solicitudes, cotizaciones, cuotas, pagos, atrasos y categoría (Oro, Plata, Bronce o Rojo).
+Fines: crear la cuenta, tramitar solicitudes, estados de cuenta, calcular la categoría y gestionar cobros.
+La categoría se calcula según los pagos registrados. Puede pedir explicación, corrección y revisión por una persona. No aprueba ni niega una compra por sí sola.
+Se comparte con el establecimiento al que envía su solicitud y con quien gestione su cobranza. No se muestran deudas ni compras con otros comercios.
+Referencias: el cliente declara que las informó y aceptaron. No se les cobrarán sus deudas.
+Conservación: [definir plazos]. El cumplimiento de pagos se conserva solo el tiempo que permita la ley.
+Derechos: acceso, rectificación, eliminación, oposición, suspensión, portabilidad y retiro de la autorización en [correo de privacidad]. Retirarla no borra obligaciones pendientes. Puede reclamar ante la Superintendencia de Protección de Datos Personales.`],
+request:['Solicitud de compra',`Solicitud dirigida a {nombre_comercial}
+Razón social: {razon_social}
+RUC: {ruc}
+Dirección: {direccion}
+Contacto para datos personales: {contacto}
+
+Yo, {cliente}, con cédula {cedula}, solicito a {nombre_comercial} evaluar la compra de {producto} y declaro que la información que envío es verdadera.
+
+Enviar la solicitud no obliga al establecimiento a aprobarla ni reemplaza el contrato de compra. {nombre_comercial} responde por el uso de la información y no puede usarla para otros fines.`],
+shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compromete a:
+- Pedir solo los datos necesarios y usarlos únicamente para la solicitud y su cobro.
+- Proteger la información y no compartirla sin autorización o mandato legal.
+- Atender las solicitudes de los titulares sobre sus datos.
+- Avisar a Directo de inmediato ante pérdida o acceso indebido.
+- Responder por sus ventas, contratos, garantías y decisiones de crédito.
+- Entregar solo deudas reales y actualizadas al pedir cobranza.`]};
+  const legalText=(s,k,shop,product)=>{const i=shopList.find(p=>p.name===shop)||{},v={nombre_comercial:shop,razon_social:i.legalName||'[pendiente en el perfil]',ruc:i.ruc,direccion:i.address,contacto:i.phone,cliente:CLIENT,cedula:s.profile.id,producto:product};return (s.legal?.[k]??LEGAL[k][1]).replace(/\{(\w+)\}/g,(m,x)=>x in v?v[x]||'[pendiente]':m)};
+  const box=t=>'<div class="legalBox">'+esc(t)+'</div>';
+  window.showLegal=k=>{modal(LEGAL[k][0],box(legalText(read(),k)));document.querySelector('.clientModal:last-child').style.zIndex=60};
+  function requestConsent(s,p){applyProfiles(s);const free=shopList.find(x=>x.name===p.shop)?.plan==='Gratuito';
+    return '<div class="full">'+box(legalText(s,'request',p.shop,p.name))+'<label class="check"><input type="checkbox" required> Autorizo a '+esc(p.shop)+' a usar estos datos para verificar identidad y referencias, evaluar la compra y gestionar el pago.</label>'+(free?'':'<label class="check"><input type="checkbox" name="pass"> Autorizo a Directo a mostrar mi categoría actual (Oro, Plata, Bronce o Rojo) a este establecimiento durante 30 días (opcional).</label>')+'<label class="check"><input type="checkbox" required> Informé a mis referencias personales y cuento con su aceptación.</label></div>'}
+  function legalAdmin(){const s=read();return panel('Textos legales','Actualiza los documentos. Las palabras entre llaves, como {nombre_comercial} o {ruc}, se llenan solas.','<form data-legalform>'+Object.entries(LEGAL).map(([k,[t,d]])=>'<label class="legalEdit">'+t+'<textarea name="'+k+'" rows="9">'+esc(s.legal?.[k]??d)+'</textarea></label>').join('')+'<div class="workActions"><button class="btn primary">Guardar textos</button><button type="button" class="btn soft" data-legalreset>Restaurar originales</button></div></form>')}
+  const showAdmin=()=>{document.getElementById('dashContent').innerHTML=legalAdmin()};
+  document.addEventListener('submit',e=>{
+    if(e.target.matches('[data-legalform]')){e.preventDefault();if(activeAccount?.name!=='Administrador general')return;const s=read();s.legal=Object.fromEntries(new FormData(e.target));save(s);showToast('Textos actualizados en este navegador')}
+    else if(e.target.matches('[data-client-form="quote"]')){const shop=e.target.dataset.shop;setTimeout(()=>{const s=read();(s.consents=s.consents||[]).push({shop,date:new Date().toISOString(),text:legalText(s,'request',shop,'')});save(s)})}
+  },true);
+  document.addEventListener('click',e=>{if(e.target.closest('[data-legalreset]')&&activeAccount?.name==='Administrador general'){const s=read();delete s.legal;save(s);showAdmin()}});
   function navigate(name){
+    if(name==='Textos legales'&&activeAccount?.name==='Administrador general'){showAdmin();document.querySelectorAll('#sideItems button').forEach(x=>x.classList.toggle('active',x.textContent===name));return true}
+    
     const r=activeAccount?.name,s=read();let html=null;
     if(r==='Cliente'){
       const views={'Mis compras actuales activas':overview,'Cotizaciones enviadas':quotes,'Buscador de artículos y ofertas':catalogue,'Directorio de establecimientos':directory,'Estatus comercial y reclamos':x=>statusView(x)+complaintView(x),'Mi perfil, usuario y contraseña':profile,'Invitar a otro cliente':inviteView};
@@ -418,6 +472,7 @@
     if(a.name==='Cliente')a.menu=['Mis compras actuales activas','Cotizaciones enviadas','Buscador de artículos y ofertas','Directorio de establecimientos','Estatus comercial y reclamos','Invitar a otro cliente','Mi perfil, usuario y contraseña'];
     if(a.name==='Establecimiento')a.menu=['Resumen','Vinculaciones','Solicitudes de clientes','Cartera y cobros','Estatus Comercial','Nueva venta','Clientes y cupos','Vitrina y catálogo','Reporte de cobranza','Plan, recibos y perfil'];
     prevRender(a);
+    if(a.name==='Administrador general')document.getElementById('sideItems').insertAdjacentHTML('beforeend','<button type="button" onclick="selectMenu(this,\'Textos legales\')">Textos legales</button>');
     document.getElementById('dashboard').classList.toggle('buyerView',a.name==='Cliente');
     if(a.name==='Cliente'){
       document.querySelector('.workProfile')?.insertAdjacentHTML('beforeend','<div class="profileStatus">'+badge(read())+'</div>');
@@ -555,7 +610,7 @@
     }
     function openQuote(p){
       document.querySelector('.clientModal')?.remove();
-      modal('Detalle del producto','<div class="detailArt">'+productArt(p)+'</div><h3>'+esc(p.name)+'</h3><p>'+esc(p.shop)+' · Precio '+money(p.price)+'</p><form class="agentForm" data-client-form="quote" data-id="'+esc(p.id)+'" data-shop="'+esc(p.shop)+'">'+(shopList.find(x=>x.name===p.shop)?.plan==='Gratuito'?'':'<label class="full"><span><input type="checkbox" name="pass"> Adjuntar mi Pase de confianza (30 días, solo para este comercio)</span></label>')+
+      modal('Detalle del producto','<div class="detailArt">'+productArt(p)+'</div><h3>'+esc(p.name)+'</h3><p>'+esc(p.shop)+' · Precio '+money(p.price)+'</p><form class="agentForm" data-client-form="quote" data-id="'+esc(p.id)+'" data-shop="'+esc(p.shop)+'">'+requestConsent(read(),p)+
         '<label>Modalidad<select name="mode"><option>Crédito directo</option><option>Contado</option><option>Otro</option></select></label>'+
         field('Entrada ($)','entry','number',0,'required min="0" max="'+p.price+'" step="0.01"')+field('Número de cuotas','count','number',4,'required min="1" max="60"')+
         '<label>Frecuencia<select name="frequency"><option>Semanal</option><option>Quincenal</option><option>Mensual</option><option>Diaria</option><option>A convenir</option></select></label><label>Forma de pago<select name="method"><option>Transferencia</option><option>Efectivo</option><option>Cheque a fecha</option><option>Letra de cambio</option><option>Otro</option></select></label><div class="full quotePreview"></div><div class="full"><button class="btn primary">Enviar solicitud de compra</button></div></form>');
