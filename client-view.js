@@ -360,9 +360,9 @@
     const shop=merchantShop,info=shopList.find(p=>p.name===shop),credits=s.credits.filter(c=>c.shop===shop),open=credits.filter(c=>balance(c)>0);
     if(name==='Resumen'){
       const sum=k=>credits.reduce((t,c)=>t+Number(c[k]),0),qs=s.quotes.filter(q=>q.shop===shop);
-      const dues=credits.flatMap(c=>installments(c).filter(q=>q.paid<q.amount).map(q=>({c,q}))),group={today:dues.filter(d=>d.q.due===day()),late:dues.filter(d=>d.q.due<day()),all:dues};
-      return '<div class="clientMetrics">'+[['Vendido en crédito',sum('total')],['Recaudado',sum('paid')]].map(x=>'<div><small>'+x[0]+'</small><b>'+money(x[1])+'</b></div>').join('')+[['all','Saldo pendiente'],['today','Cobrar hoy'],['late','Vencido']].map(([k,t])=>'<button type="button" class="dueCard '+k+'" data-due="'+k+'"><small>'+t+'</small><b>'+money(group[k].reduce((a,d)=>a+d.q.amount-d.q.paid,0))+'</b></button>').join('')+'</div>'+
-        Object.entries(group).map(([k,l])=>'<div data-duelist="'+k+'" hidden>'+panel({all:'Clientes con saldo pendiente',today:'Clientes para cobrar hoy',late:'Clientes vencidos'}[k],'',l.map(d=>'<div class="row"><span>'+esc(CLIENT)+' · '+esc(d.c.product)+' · Cuota '+(d.q.i+1)+' · '+date(d.q.due)+'</span><b>'+money(d.q.amount-d.q.paid)+'</b>'+tag(d.q)+'</div>').join('')||'<p>No hay clientes en esta categoría.</p>')+'</div>').join('')+
+      const dues=credits.flatMap(c=>installments(c).filter(q=>q.paid<q.amount).map(q=>({c,q}))),week=add(day(),7),group={late:dues.filter(d=>d.q.due<day()),today:dues.filter(d=>d.q.due===day()),soon:dues.filter(d=>d.q.due>day()&&d.q.due<=week),future:dues.filter(d=>d.q.due>week)},total=l=>l.reduce((a,d)=>a+d.q.amount-d.q.paid,0);
+      return '<div class="dueBar">'+[['late','Vencido'],['today','Hoy'],['soon','Por vencer (7 días)'],['future','Futuro']].map(([k,t])=>'<button type="button" class="dueCard '+k+'" data-due="'+k+'"><b>'+money(total(group[k]))+'</b><small>'+t+' ▾</small></button>').join('')+[['got','Recibido',sum('paid')],['sold','Vendido a crédito',sum('total')],['all','Total a recibir',total(dues)]].map(x=>'<div class="dueCard '+x[0]+'"><b>'+money(x[2])+'</b><small>'+x[1]+'</small></div>').join('')+'</div>'+
+        Object.entries(group).map(([k,l])=>'<div data-duelist="'+k+'" hidden>'+panel({late:'Clientes vencidos',today:'Clientes para cobrar hoy',soon:'Clientes por vencer',future:'Cobranza futura'}[k],'',l.map(d=>'<div class="row"><span>'+esc(CLIENT)+' · '+esc(d.c.product)+' · Cuota '+(d.q.i+1)+' · '+date(d.q.due)+'</span><b>'+money(d.q.amount-d.q.paid)+'</b>'+tag(d.q)+'</div>').join('')||'<p>No hay clientes en esta categoría.</p>')+'</div>').join('')+
         panel('Solicitudes y gestión realizada','Pendientes por revisar y respuestas ya dadas.',qs.map(q=>'<div class="row"><div><b>'+esc(CLIENT)+'</b><small>'+esc(q.product)+'</small></div>'+pill(q.status,q.status==='Pendiente'?'goldpill':'')+'<button type="button" class="btn '+(q.status==='Pendiente'?'primary':'soft')+'" data-go="Solicitudes de clientes">'+(q.status==='Pendiente'?'Revisar':'Ver')+'</button></div>').join('')||'<p>No hay solicitudes.</p>');
     }
     if(name==='Clientes y cupos')return panel('Clientes y cupos','Asignar un cupo es opcional. El cliente lo verá en su perfil.',linked(s,shop)?'<form class="agentForm" data-shopform="limit">'+field(CLIENT+' · cupo ($)','limit','number',s.limits?.[shop]||'','required min="0" step="0.01"')+'<div class="full"><button class="btn primary">Guardar cupo</button></div></form>':'<p>No tienes clientes vinculados.</p>');
@@ -436,7 +436,7 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
   const box=t=>'<div class="legalBox">'+esc(t)+'</div>';
   window.showLegal=k=>{modal(LEGAL[k][0],box(legalText(read(),k)));document.querySelector('.clientModal:last-child').style.zIndex=60};
   function requestConsent(s,p){applyProfiles(s);const free=shopList.find(x=>x.name===p.shop)?.plan==='Gratuito';
-    return '<div class="full">'+box(legalText(s,'request',p.shop,p.name))+'<label class="check"><input type="checkbox" required> Autorizo a '+esc(p.shop)+' a usar estos datos para verificar identidad y referencias, evaluar la compra y gestionar el pago.</label>'+(free?'':'<label class="check"><input type="checkbox" name="pass"> Autorizo a Directo a mostrar mi categoría actual (Oro, Plata, Bronce o Rojo) a este establecimiento durante 30 días (opcional).</label>')+'<label class="check"><input type="checkbox" required> Informé a mis referencias personales y cuento con su aceptación.</label></div>'}
+    return '<div class="full">'+box(legalText(s,'request',p.shop,p.name))+'<label class="check"><input type="checkbox" required> Autorizo a '+esc(p.shop)+' a usar estos datos para verificar identidad y referencias, evaluar la compra y gestionar el pago.</label>'+(free?'':'<label class="check"><input type="checkbox" name="pass"> Autorizo a Directo a mostrar mi categoría actual (Oro, Plata, Bronce o Rojo) a este establecimiento durante 30 días (opcional).</label>')+'<label class="check"><input type="checkbox" data-refs required> Informé a mis referencias personales y cuento con su aceptación.</label></div>'}
   function legalAdmin(){const s=read();return panel('Textos legales','Actualiza los documentos. Las palabras entre llaves, como {nombre_comercial} o {ruc}, se llenan solas.','<form data-legalform>'+Object.entries(LEGAL).map(([k,[t,d]])=>'<label class="legalEdit">'+t+'<textarea name="'+k+'" rows="9">'+esc(s.legal?.[k]??d)+'</textarea></label>').join('')+'<div class="workActions"><button class="btn primary">Guardar textos</button><button type="button" class="btn soft" data-legalreset>Restaurar originales</button></div></form>')}
   const showAdmin=()=>{document.getElementById('dashContent').innerHTML=legalAdmin()};
   document.addEventListener('submit',e=>{
@@ -444,6 +444,22 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
     else if(e.target.matches('[data-client-form="quote"]')){const shop=e.target.dataset.shop;setTimeout(()=>{const s=read();(s.consents=s.consents||[]).push({shop,date:new Date().toISOString(),text:legalText(s,'request',shop,'')});save(s)})}
   },true);
   document.addEventListener('click',e=>{if(e.target.closest('[data-legalreset]')&&activeAccount?.name==='Administrador general'){const s=read();delete s.legal;save(s);showAdmin()}});
+  const EXTRA=[['address','Dirección de domicilio'],['city','Ciudad'],['phone','Teléfono'],['email','Correo electrónico'],['reference1','Referencia personal 1'],['referencePhone1','Teléfono de referencia 1'],['reference2','Referencia personal 2'],['referencePhone2','Teléfono de referencia 2']];
+  const extraFields=s=>'<h3>Datos que solicita el establecimiento</h3><div class="agentForm" data-extra>'+EXTRA.map(([k,l])=>field(l,k,k==='email'?'email':'text',s.profile[k],'required')).join('')+field('Ubicación GPS (opcional)','gps','text',s.profile.gps)+'<button type="button" class="btn soft" data-gps>Usar mi ubicación</button></div>';
+  document.addEventListener('click',e=>{
+    const n=e.target.closest('[data-next],[data-back]');if(!n)return;const f=n.closest('form'),two=f.querySelector('[data-step2]'),one=f.querySelector('[data-step1]'),go=n.hasAttribute('data-next');
+    const first=[...f.querySelectorAll('input,select')].filter(x=>!two.contains(x));
+    if(go&&!first.every(x=>x.reportValidity()))return;
+    const credit=f.elements.mode.value==='Crédito directo';
+    two.querySelector('[data-extra]').querySelectorAll('input[name^=reference]').forEach(x=>{x.disabled=!credit;x.closest('label').hidden=!credit});
+    const refs=two.querySelector('[data-refs]');refs.disabled=!credit;refs.closest('label').hidden=!credit;
+    two.hidden=!go;one.hidden=go;[...f.children].filter(x=>x!==two&&x!==one).forEach(x=>x.hidden=go);
+    f.closest('.agentDialog').scrollTop=0;
+  });
+  document.addEventListener('submit',e=>{
+    if(!e.target.matches('[data-client-form="quote"]'))return;const s=read(),d=new FormData(e.target);
+    [...EXTRA.map(x=>x[0]),'gps'].forEach(k=>{if(d.get(k))s.profile[k]=d.get(k)});save(s);
+  },true);
   function navigate(name){
     if(name==='Textos legales'&&activeAccount?.name==='Administrador general'){showAdmin();document.querySelectorAll('#sideItems button').forEach(x=>x.classList.toggle('active',x.textContent===name));return true}
     
@@ -610,10 +626,10 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
     }
     function openQuote(p){
       document.querySelector('.clientModal')?.remove();
-      modal('Detalle del producto','<div class="detailArt">'+productArt(p)+'</div><h3>'+esc(p.name)+'</h3><p>'+esc(p.shop)+' · Precio '+money(p.price)+'</p><form class="agentForm" data-client-form="quote" data-id="'+esc(p.id)+'" data-shop="'+esc(p.shop)+'">'+requestConsent(read(),p)+
+      modal('Detalle del producto','<div class="detailArt">'+productArt(p)+'</div><h3>'+esc(p.name)+'</h3><p>'+esc(p.shop)+' · Precio '+money(p.price)+'</p><form class="agentForm" data-client-form="quote" data-id="'+esc(p.id)+'" data-shop="'+esc(p.shop)+'">'+
         '<label>Modalidad<select name="mode"><option>Crédito directo</option><option>Contado</option><option>Otro</option></select></label>'+
-        field('Entrada ($)','entry','number',0,'required min="0" max="'+p.price+'" step="0.01"')+field('Número de cuotas','count','number',4,'required min="1" max="60"')+
-        '<label>Frecuencia<select name="frequency"><option>Semanal</option><option>Quincenal</option><option>Mensual</option><option>Diaria</option><option>A convenir</option></select></label><label>Forma de pago<select name="method"><option>Transferencia</option><option>Efectivo</option><option>Cheque a fecha</option><option>Letra de cambio</option><option>Otro</option></select></label><div class="full quotePreview"></div><div class="full"><button class="btn primary">Enviar solicitud de compra</button></div></form>');
+        field('Entrada / abono inicial ($)','entry','number',0,'required min="0" max="'+p.price+'" step="0.01"')+field('Número de cuotas','count','number',4,'required min="1" max="60"')+
+        '<label>Frecuencia<select name="frequency"><option>Semanal</option><option>Quincenal</option><option>Mensual</option><option>Diaria</option><option>A convenir</option></select></label><label>Forma de pago<select name="method"><option>Transferencia</option><option>Efectivo</option><option>Cheque a fecha</option><option>Letra de cambio</option><option>Otro</option></select></label><div class="full quotePreview"></div><div class="full" data-step1><button type="button" class="btn primary" data-next>Continuar</button></div><div class="full" data-step2 hidden>'+extraFields(read())+requestConsent(read(),p)+'<div class="workActions"><button type="button" class="btn soft" data-back>Volver</button><button class="btn primary">Enviar solicitud de compra</button></div></div></form>');
       quotePreview(document.querySelector('.clientModal form'));
     }
     if(action==='reviewQuote'){
