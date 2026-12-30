@@ -72,3 +72,6 @@
 .nivel{flex-basis:100%;width:100%;min-width:220px;height:14px;border-radius:99px;background:#e3e6ec;overflow:hidden;margin:8px 0}.nivel i{display:block;height:100%}
 .detailArt .clientProductArt,.detailArt .catalogPhoto{height:220px;font-size:6rem;object-fit:contain}
 .agentForm input[type=checkbox]{width:20px;height:20px;min-height:0;vertical-align:middle;margin-right:6px}
+.est{display:inline-block;padding:4px 11px;border-radius:99px;font-weight:800;font-size:.85rem;-webkit-print-color-adjust:exact;print-color-adjust:exact}.est.late{background:#c9272c;color:#fff}.est.today{background:#ffe14d;color:#3d3000}.est.next{background:#f68b1f;color:#271400}.est.ok{background:#15803d;color:#fff}
+.dueCard{text-align:left;border:2px solid #f68b1f;border-radius:16px;padding:17px;background:#fff3e6;cursor:pointer}.dueCard.today{border-color:#d9b500;background:#fff6b8}.dueCard.late{border-color:#c9272c;background:#ffe3e3}
+.nvDate{border:1px solid #cdd3de;border-radius:10px;padding:9px;min-width:145px}

@@ -70,12 +70,12 @@
   function requestDetails(action){
     const s=read(),p=s.profile;if(!missingDetails(s)){action();return}
     pendingAction=action;
-    modal('Completa tus datos para solicitar crédito','<p>Estos datos se requieren al solicitar una vinculación o cotización.</p><form class="agentForm" data-client-form="details">'+
+    modal('El establecimiento solicita más información','<p>Completa estos datos para enviar tu solicitud.</p><form class="agentForm" data-client-form="details">'+
       field('Dirección de domicilio','address','text',p.address,'required')+field('Ciudad','city','text',p.city,'required')+
       field('Teléfono','phone','tel',p.phone,'required')+field('Correo electrónico','email','email',p.email,'required')+
       field('Referencia personal 1','reference1','text',p.reference1,'required')+field('Teléfono de referencia 1','referencePhone1','tel',p.referencePhone1,'required')+
       field('Referencia personal 2','reference2','text',p.reference2,'required')+field('Teléfono de referencia 2','referencePhone2','tel',p.referencePhone2,'required')+
-      '<div class="full"><button class="btn primary">Guardar y continuar</button></div></form>');
+      field('Ubicación GPS (opcional)','gps','text',p.gps)+'<div class="full workActions"><button type="button" class="btn soft" data-gps>Usar mi ubicación</button><button class="btn primary">Guardar y continuar</button></div></form>');
   }
   function status(s){
     const overdue=s.credits.filter(c=>balance(c)>0&&day()>add(c.due,Number(c.grace)+30));
@@ -108,8 +108,7 @@
     return '<details class="clientCredit purchaseDetail"><summary><div class="clientCardTop"><div><span class="clientKicker">'+esc(c.shop)+'</span><h3>'+esc(c.product)+'</h3></div>'+pill(balance(c)?'Activa':'Pagado',balance(c)?'':'goldpill')+'</div>'+
       '<div class="clientAmounts"><div><small>Inicio de compra</small><b>'+date(c.start)+'</b></div><div><small>Fecha final</small><b>'+date(c.due)+'</b></div><div><small>Saldo pendiente</small><b>'+money(balance(c))+'</b></div></div>'+
       '<div class="bar"><i style="width:'+Math.min(100,paidPct)+'%"></i></div><small>'+paidPct+'% pagado · Desplegar tabla de amortización</small></summary>'+
-      '<div class="clientActions" style="padding:0 17px"><button type="button" class="btn soft" data-stmt="view" data-id="'+esc(c.id)+'">Ver estado de cuenta</button></div><div class="installmentList">'+installments(c).map(i=>'<div class="row"><div><b>Cuota '+(i.i+1)+'</b><small>Vence '+date(i.due)+(i.paid>=i.amount?'':i.days>0?' · Faltan '+i.days+' días':i.days<0?' · '+Math.abs(i.days)+' días de atraso':' · Vence hoy')+'</small></div><b>'+money(i.amount)+'</b>'+pill(i.label,i.label==='Vencida'?'redpill':i.label==='Hoy'?'goldpill':'')+
-        (i.paid<i.amount?btn('Realizar el pago','payment',c.id+':'+i.i,'primary'):'')+'</div>').join('')+'</div>'+
+      '<div class="clientActions" style="padding:0 17px"><button type="button" class="btn soft" data-stmt="view" data-id="'+esc(c.id)+'">Ver estado de cuenta</button></div><div class="installmentList">'+installments(c).map(i=>'<div class="row"><div><b>Cuota '+(i.i+1)+'</b><small>Vence '+date(i.due)+(i.paid>=i.amount?'':i.days>0?' · Faltan '+i.days+' días':i.days<0?' · '+Math.abs(i.days)+' días de atraso':' · Vence hoy')+'</small></div><b>'+money(i.amount)+'</b>'+tag(i)+(i.paid<i.amount?btn('Realizar el pago','payment',c.id+':'+i.i,'primary'):'')+'</div>').join('')+'</div>'+
       '<p>Frecuencia '+esc(c.frequency)+' · Forma de pago '+esc(c.method||'Según acuerdo con el establecimiento')+' · Gracia '+esc(c.grace)+' días</p></details>';
   }
   function overview(s){
@@ -221,8 +220,7 @@
     s.complaints.map(x=>'<div class="row"><div><b>'+esc(x.shop)+'</b><small>'+esc(x.message)+'</small></div>'+pill(x.status,'goldpill')+'</div>').join(''));}
   function profile(s){const p=s.profile;return panel('Mis datos','Actualiza tus datos de contacto. Los nombres y la cédula requieren una solicitud de corrección.',
     '<div class="clientInfo">'+row('Nombre',p.name)+row('Identificación',p.id)+row('Nacionalidad',p.nationality)+'</div>'+
-    '<form class="agentForm" data-client-form="profile">'+field('Ciudad','city','text',p.city)+field('Domicilio','address','text',p.address)+field('Teléfono','phone','tel',p.phone)+field('Correo','email','email',p.email)+field('WhatsApp','whatsapp','tel',p.whatsapp)+
-    field('Referencia personal 1','reference1','text',p.reference1)+field('Teléfono referencia 1','referencePhone1','tel',p.referencePhone1)+field('Referencia personal 2','reference2','text',p.reference2)+field('Teléfono referencia 2','referencePhone2','tel',p.referencePhone2)+
+    '<form class="agentForm" data-client-form="profile">'+field('Ciudad','city','text',p.city)+field('Teléfono','phone','tel',p.phone)+field('Correo','email','email',p.email)+field('WhatsApp','whatsapp','tel',p.whatsapp)+
     '<div class="full"><button class="btn primary">Guardar datos</button></div></form><div class="workNotice">La contraseña se gestiona desde el acceso de la plataforma. Su actualización real estará disponible al conectar el acceso.</div>'+
     btn('Solicitar corrección de identidad','correction'));}
   function modal(title,body){const el=document.createElement('div');el.className='agentModal clientModal';el.innerHTML='<div class="agentDialog" role="dialog" aria-label="'+esc(title)+'"><div class="agentIntro"><h2>'+esc(title)+'</h2>'+btn('Cerrar','close')+'</div>'+body+'</div>';document.body.appendChild(el)}
@@ -298,41 +296,43 @@
   function quoteForm(s){
     if(!linked(s,merchantShop))return panel('Generar cotización','Solo para clientes vinculados.','<div class="workNotice">Acepta primero la solicitud de vinculación.</div>'+btn('Ver vinculaciones','merchantLinks'));
     setTimeout(()=>recalc(true));
-    return panel('Generar cotización','La fecha final se calcula sola. Puedes ajustar el valor de cada cuota.','<form class="agentForm" id="nvForm"><label>Buscar cliente vinculado<input name="client" list="nvClients" required autocomplete="off" placeholder="Escribe nombre o cédula"><datalist id="nvClients"><option value="'+esc(CLIENT)+'">Cédula '+esc(s.profile.id)+'</option></datalist></label>'+field('Producto o servicio','product','text','','required')+field('Monto total ($)','total','number','','required min="0.01" step="0.01"')+field('Número de cuotas','count','number',4,'required min="1" max="60"')+'<label>Frecuencia<select name="frequency"><option>Diaria</option><option>Semanal</option><option selected>Quincenal</option><option>Mensual</option></select></label><label>Forma de pago<select name="method"><option>Efectivo</option><option>Transferencia</option><option>Cheque a fecha</option><option>Letra de cambio</option></select></label>'+field('Fecha de inicio','start','date',day(),'required')+field('Fecha final acordada','due','date','','readonly')+'<div class="full agentTable" id="nvRows"></div><div class="full workActions"><button class="btn primary">Enviar cotización</button><button type="button" class="btn soft" id="nvPdf">Descargar PDF</button></div></form>');
+    return panel('Generar cotización','La fecha final se calcula sola. Puedes ajustar el valor de cada cuota.','<form class="agentForm" id="nvForm"><label>Buscar cliente vinculado<input name="client" list="nvClients" required autocomplete="off" placeholder="Escribe nombre o cédula"><datalist id="nvClients"><option value="'+esc(CLIENT)+'">Cédula '+esc(s.profile.id)+'</option></datalist></label>'+field('Producto o servicio','product','text','','required')+field('Monto total ($)','total','number','','required min="0.01" step="0.01"')+field('Entrada / abono inicial ($)','entry','number',0,'min="0" step="0.01"')+field('Número de cuotas','count','number',4,'required min="1" max="60"')+'<label>Frecuencia<select name="frequency"><option>Diaria</option><option>Semanal</option><option selected>Quincenal</option><option>Mensual</option></select></label><label>Forma de pago<select name="method"><option>Efectivo</option><option>Transferencia</option><option>Cheque a fecha</option><option>Letra de cambio</option></select></label>'+field('Fecha de inicio','start','date',day(),'required')+field('Fecha final acordada','due','date','','readonly')+'<div class="full agentTable" id="nvRows"></div><div class="full workActions"><button class="btn primary">Enviar cotización</button><button type="button" class="btn soft" id="nvPdf">Descargar PDF</button></div></form>');
   }
   function recalc(reset){
     const f=document.getElementById('nvForm');if(!f)return;
-    const total=Math.round(Number(f.total.value)*100),n=Math.min(60,Math.max(1,Math.floor(Number(f.count.value))||1)),start=f.start.value||day();
-    f.due.value=nextDate(start,f.frequency.value,n);
-    if(reset){const base=Math.floor(total/n);document.getElementById('nvRows').innerHTML='<table class="table"><tr><th>Cuota</th><th>Fecha</th><th>Valor ($)</th></tr>'+Array.from({length:n},(_,i)=>'<tr><td>'+(i+1)+'</td><td>'+date(nextDate(start,f.frequency.value,i+1))+'</td><td><input class="payInput" type="number" step="0.01" min="0" value="'+((i===n-1?total-base*(n-1):base)/100).toFixed(2)+'"></td></tr>').join('')+'</table><p id="nvSum"></p>'}
+    const total=cents(f.total.value)-cents(f.entry.value),n=Math.min(60,Math.max(1,Math.floor(Number(f.count.value))||1)),start=f.start.value||day();
+    if(reset)f.due.value=nextDate(start,f.frequency.value,n);
+    if(reset){const base=Math.floor(total/n);document.getElementById('nvRows').innerHTML='<table class="table"><tr><th>Cuota</th><th>Fecha</th><th>Valor ($)</th></tr>'+Array.from({length:n},(_,i)=>'<tr><td>'+(i+1)+'</td><td><input class="nvDate" type="date" required value="'+nextDate(start,f.frequency.value,i+1)+'"></td><td><input class="payInput" type="number" step="0.01" min="0" value="'+((i===n-1?total-base*(n-1):base)/100).toFixed(2)+'"></td></tr>').join('')+'</table><p id="nvSum"></p>'}
+    const ds=[...f.querySelectorAll('.nvDate')];if(ds.length)f.due.value=ds.map(x=>x.value).sort().pop();
     const sum=[...f.querySelectorAll('.payInput')].reduce((a,x)=>a+Math.round(Number(x.value)*100),0);
-    document.getElementById('nvSum').textContent=sum===total?'Las cuotas suman '+money(total/100):'Atención: las cuotas suman '+money(sum/100)+' y el total es '+money(total/100);
+    document.getElementById('nvSum').textContent=sum===total?'Las cuotas suman '+money(total/100):'Atención: las cuotas suman '+money(sum/100)+' y deben sumar '+money(total/100);
     return sum===total&&total>0;
   }
   document.addEventListener('input',e=>{
     if(e.target.id==='nvSearch'){const s=read(),q=e.target.value.trim().toLowerCase();document.getElementById('nvResult').innerHTML=findClient(s,q)}
-    else if(e.target.closest('#nvForm'))recalc(!e.target.classList.contains('payInput')&&e.target.name!=='product');
+    else if(e.target.closest('#nvForm'))recalc(['total','entry','count','frequency','start'].includes(e.target.name));
   });
   document.addEventListener('submit',e=>{
     if(e.target.id!=='nvForm')return;e.preventDefault();const f=e.target;
     if(f.client.value!==CLIENT){showToast('Elige un cliente vinculado de la lista');return}
     if(!recalc()){showToast('Las cuotas deben sumar el total');return}
     const s=read(),values=[...f.querySelectorAll('.payInput')].map(x=>Number(x.value));
-    s.quotes.push({id:uid(),shop:merchantShop,product:f.product.value,entry:0,count:values.length,frequency:f.frequency.value,method:'Crédito directo',instrument:f.method.value,installment:values[0],values,status:'Enviada',date:day(),until:add(day(),7),visit:'',note:''});
+    s.quotes.push({id:uid(),shop:merchantShop,product:f.product.value,entry:Number(f.entry.value)||0,dates:[...f.querySelectorAll('.nvDate')].map(x=>x.value),count:values.length,frequency:f.frequency.value,method:'Crédito directo',instrument:f.method.value,installment:values[0],values,status:'Enviada',date:day(),until:add(day(),7),visit:'',note:''});
     save(s);showToast('Cotización enviada al cliente (demostración)');
   });
   document.addEventListener('click',e=>{
     if(e.target.id!=='nvPdf')return;const f=document.getElementById('nvForm');
     if(!f.reportValidity())return;if(!recalc()){showToast('Las cuotas deben sumar el total');return}
     let p=document.getElementById('printSheet');if(!p){p=document.createElement('div');p.id='printSheet';document.body.appendChild(p)}
-    const t=document.getElementById('nvRows').cloneNode(true);t.querySelectorAll('input').forEach(x=>x.replaceWith(money(x.value)));
-    p.innerHTML='<h1>Cotización</h1><h2>'+esc(merchantShop)+'</h2><p>Cliente: '+esc(CLIENT)+'<br>Producto: '+esc(f.product.value)+'<br>Total: '+money(f.total.value)+' · '+esc(f.frequency.value)+' · '+esc(f.method.value)+'<br>Fecha final: '+date(f.due.value)+'</p>'+t.innerHTML;
+    const t=document.getElementById('nvRows').cloneNode(true);const live=document.querySelectorAll('#nvRows input');t.querySelectorAll('input').forEach((x,i)=>{const v=live[i];x.replaceWith(v.type==='date'?date(v.value):money(v.value))});
+    p.innerHTML='<h1>Cotización</h1><h2>'+esc(merchantShop)+'</h2><p>Cliente: '+esc(CLIENT)+'<br>Producto: '+esc(f.product.value)+'<br>Total: '+money(f.total.value)+' · '+esc(f.frequency.value)+' · '+esc(f.method.value)+'<br>Entrada: '+money(f.entry.value||0)+'<br>Fecha final: '+date(f.due.value)+'</p>'+t.innerHTML;
     window.print();
   });
+  const tag=q=>{const t=q.paid>=q.amount?['Pagado','ok']:q.due<day()?['Vencido','late']:q.due===day()?['Hoy','today']:['Por vencer','next'];return '<span class="est '+t[1]+'">'+t[0]+'</span>'};
   const cents=v=>Math.round(Number(v)*100);
   function statement(c,edit){
     const inp=(t,v,k)=>edit?'<input class="payInput" data-k="'+k+'" type="'+t+'"'+(t==='number'?' min="0" step="0.01"':'')+' value="'+v+'">':(t==='date'?date(v):money(v));
-    return '<h2>Estado de cuenta</h2><p>'+esc(CLIENT)+' · '+esc(c.shop)+'<br>'+esc(c.product)+' · Fecha de corte '+date(day())+'</p><div class="agentTable"><table class="table"><tr><th>Cuota</th><th>Fecha</th><th>Valor</th><th>Abonado</th><th>Pendiente</th><th>Estado</th></tr>'+installments(c).map(q=>'<tr class="cuota"><td>'+(q.i+1)+'</td><td>'+inp('date',q.due,'due')+'</td><td>'+inp('number',q.amount.toFixed(2),'amount')+'</td><td>'+inp('number',q.paid.toFixed(2),'paid')+'</td><td>'+money(q.amount-q.paid)+'</td><td>'+(q.paid>=q.amount?'Cancelada':q.due<day()?'Vencida':q.paid>0?'Abono parcial':'Pendiente')+'</td></tr>').join('')+'</table></div><div class="payTotals"><div><span>Total</span><span>'+money(c.total)+'</span></div><div><span>Cancelado</span><span>'+money(c.paid)+'</span></div><div><span>Saldo pendiente</span><span>'+money(balance(c))+'</span></div></div>';
+    return '<h2>Estado de cuenta</h2><p>'+esc(CLIENT)+' · '+esc(c.shop)+'<br>'+esc(c.product)+' · Fecha de corte '+date(day())+'</p><div class="agentTable"><table class="table"><tr><th>Cuota</th><th>Fecha</th><th>Valor</th><th>Abonado</th><th>Pendiente</th><th>Estado</th></tr>'+installments(c).map(q=>'<tr class="cuota"><td>'+(q.i+1)+'</td><td>'+inp('date',q.due,'due')+'</td><td>'+inp('number',q.amount.toFixed(2),'amount')+'</td><td>'+inp('number',q.paid.toFixed(2),'paid')+'</td><td>'+money(q.amount-q.paid)+'</td><td>'+tag(q)+'</td></tr>').join('')+'</table></div><div class="payTotals">'+(c.entry?'<div><span>Entrada pagada aparte</span><span>'+money(c.entry)+'</span></div>':'')+'<div><span>Total en cuotas</span><span>'+money(c.total)+'</span></div><div><span>Cancelado</span><span>'+money(c.paid)+'</span></div><div><span>Saldo pendiente</span><span>'+money(balance(c))+'</span></div></div>';
   }
   document.addEventListener('click',e=>{
     const b=e.target.closest('[data-stmt]');if(!b)return;const s=read(),a=b.dataset.stmt,c=s.credits.find(x=>String(x.id)===b.dataset.id);if(!c)return;
@@ -350,7 +350,7 @@
   document.addEventListener('change',e=>{
     const f=e.target.closest('#nvForm');if(!f||!e.target.classList.contains('payInput'))return;
     const all=[...f.querySelectorAll('.payInput')],i=all.indexOf(e.target),next=all.slice(i+1);if(!next.length)return;
-    const rest=cents(f.total.value)-all.slice(0,i+1).reduce((t,x)=>t+cents(x.value),0);if(rest<0){recalc();return}
+    const rest=cents(f.total.value)-cents(f.entry.value)-all.slice(0,i+1).reduce((t,x)=>t+cents(x.value),0);if(rest<0){recalc();return}
     const base=Math.floor(rest/next.length);next.forEach((x,k)=>x.value=((k===next.length-1?rest-base*(next.length-1):base)/100).toFixed(2));recalc();
   });
   const applyProfiles=s=>shopList.forEach(p=>Object.assign(p,s.shopProfiles?.[p.name]?.pub));
@@ -360,7 +360,9 @@
     const shop=merchantShop,info=shopList.find(p=>p.name===shop),credits=s.credits.filter(c=>c.shop===shop),open=credits.filter(c=>balance(c)>0);
     if(name==='Resumen'){
       const sum=k=>credits.reduce((t,c)=>t+Number(c[k]),0),qs=s.quotes.filter(q=>q.shop===shop);
-      return '<div class="clientMetrics">'+[['Vendido en crédito',sum('total')],['Recaudado',sum('paid')],['Saldo pendiente',sum('total')-sum('paid')]].map(x=>'<div><small>'+x[0]+'</small><b>'+money(x[1])+'</b></div>').join('')+'</div>'+
+      const dues=credits.flatMap(c=>installments(c).filter(q=>q.paid<q.amount).map(q=>({c,q}))),group={today:dues.filter(d=>d.q.due===day()),late:dues.filter(d=>d.q.due<day()),all:dues};
+      return '<div class="clientMetrics">'+[['Vendido en crédito',sum('total')],['Recaudado',sum('paid')]].map(x=>'<div><small>'+x[0]+'</small><b>'+money(x[1])+'</b></div>').join('')+[['all','Saldo pendiente'],['today','Cobrar hoy'],['late','Vencido']].map(([k,t])=>'<button type="button" class="dueCard '+k+'" data-due="'+k+'"><small>'+t+'</small><b>'+money(group[k].reduce((a,d)=>a+d.q.amount-d.q.paid,0))+'</b></button>').join('')+'</div>'+
+        Object.entries(group).map(([k,l])=>'<div data-duelist="'+k+'" hidden>'+panel({all:'Clientes con saldo pendiente',today:'Clientes para cobrar hoy',late:'Clientes vencidos'}[k],'',l.map(d=>'<div class="row"><span>'+esc(CLIENT)+' · '+esc(d.c.product)+' · Cuota '+(d.q.i+1)+' · '+date(d.q.due)+'</span><b>'+money(d.q.amount-d.q.paid)+'</b>'+tag(d.q)+'</div>').join('')||'<p>No hay clientes en esta categoría.</p>')+'</div>').join('')+
         panel('Solicitudes y gestión realizada','Pendientes por revisar y respuestas ya dadas.',qs.map(q=>'<div class="row"><div><b>'+esc(CLIENT)+'</b><small>'+esc(q.product)+'</small></div>'+pill(q.status,q.status==='Pendiente'?'goldpill':'')+'<button type="button" class="btn '+(q.status==='Pendiente'?'primary':'soft')+'" data-go="Solicitudes de clientes">'+(q.status==='Pendiente'?'Revisar':'Ver')+'</button></div>').join('')||'<p>No hay solicitudes.</p>');
     }
     if(name==='Clientes y cupos')return panel('Clientes y cupos','Asignar un cupo es opcional. El cliente lo verá en su perfil.',linked(s,shop)?'<form class="agentForm" data-shopform="limit">'+field(CLIENT+' · cupo ($)','limit','number',s.limits?.[shop]||'','required min="0" step="0.01"')+'<div class="full"><button class="btn primary">Guardar cupo</button></div></form>':'<p>No tienes clientes vinculados.</p>');
@@ -387,6 +389,7 @@
   });
   document.addEventListener('click',e=>{
     const go=e.target.closest('[data-go]');if(go){navigate(go.dataset.go);return}
+    const du=e.target.closest('[data-due]');if(du){document.querySelectorAll('[data-duelist]').forEach(x=>x.hidden=x.dataset.duelist!==du.dataset.due);return}
     if(e.target.closest('[data-gps]'))navigator.geolocation.getCurrentPosition(p=>{e.target.closest('form').gps.value=p.coords.latitude.toFixed(5)+', '+p.coords.longitude.toFixed(5)},()=>showToast('No se pudo obtener la ubicación'));
   });
   function navigate(name){
