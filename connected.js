@@ -116,9 +116,9 @@
     return panel('Ventas realizadas','Suscripciones de planes pagados del agente durante el mes calendario.',
       '<div class="workActions">'+monthPicker(selected.month,'month')+button('Revisar mes anterior','previousMonth')+'</div>'+saleTable(paid(s,selected.month)));
   }
-  function payrollFor(s,m){return s.payroll.find(x=>x.agent===AGENT&&x.month===m)}
+  function payrollFor(s,m){return s.payroll.find(x=>x.agent===who()&&x.month===m)}
   function payrollDetails(s,p){
-    if(!p)return '<div class="workNotice">La liquidación de este mes aún está pendiente de elaboración por administración.</div>'+saleTable(paid(s,selected.month),true);
+    if(!p)return '<div class="workNotice">La liquidación de este mes aún está pendiente de elaboración por administración.</div>'+(role()==='Supervisor'?'':saleTable(paid(s,selected.month),true));
     return table(['Establecimiento','Fecha','Plan','Valor'],p.lines.map(x=>[esc(x.name),dateText(x.date),esc(x.plan),money(x.value)]))+
       '<div class="payTotals"><div>Clientes vendidos <b>'+p.lines.length+'</b></div><div>Subtotal <b>'+money(p.subtotal)+'</b></div><div>Anticipos descontados <b>− '+money(p.deductions)+'</b></div><div>Total a pagar <b>'+money(p.total)+'</b></div></div>';
   }
@@ -132,7 +132,7 @@
     return panel('Anticipo','La solicitud se rige por la política definida por el administrador general.',
       '<div class="workNotice">Límite de ejemplo '+money(p.max)+' · Hasta '+esc(p.limit)+' solicitud(es) al mes · '+(p.enabled?'Habilitado':'Suspendido')+'</div>'+
       (p.enabled?'<form class="agentForm" data-work-form="advance">'+field('Valor solicitado ($)','amount','number',true)+field('Motivo','reason','text',true)+'<div class="full"><button class="btn primary">Enviar solicitud</button></div></form>':'')+
-      table(['Fecha','Valor','Motivo','Estado'],s.advances.filter(a=>a.agent===AGENT).map(a=>[dateText(a.date),money(a.amount),esc(a.reason),pill(a.status,a.status==='Pendiente'?'goldpill':'')])));
+      table(['Fecha','Valor','Motivo','Estado'],s.advances.filter(a=>a.agent===who()).map(a=>[dateText(a.date),money(a.amount),esc(a.reason),pill(a.status,a.status==='Pendiente'?'goldpill':'')])));
   }
   function adminPayroll(s){
     const m=selected.payMonth,p=payrollFor(s,m),rows=paid(s,m);
@@ -159,6 +159,10 @@
       '<form class="agentForm" data-work-form="goal"><label>Clientes objetivo<input name="count" type="number" min="1" value="'+esc(g.count)+'" required></label>'+
       '<label>Monto objetivo ($)<input name="amount" type="number" min="0" step="0.01" value="'+esc(g.amount)+'" required></label><div class="full"><button class="btn primary">Guardar presupuesto</button></div></form>');
   }
+  const TEAM=['Jorge Salgado','Andrea Villacís','Pedro Cedeño'],SUPGOAL=3,sup={};
+  const who=()=>role()==='Supervisor'?activeAccount.person:AGENT;
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-supagent]');if(b){sup.agent=b.dataset.supagent;render('Equipo de agentes')}});
+  document.addEventListener('change',e=>{if(e.target.matches('[data-supmonth]')){sup.month=e.target.value;render(document.querySelector('#sideItems button.active')?.textContent||'Resumen')}});
   function render(name){
     const s=read(),r=role(),c=document.getElementById('dashContent');
     if(r==='Vendedor'){
@@ -180,9 +184,19 @@
         saleTable(s.sales,true)+s.sales.filter(x=>x.status==='Por confirmar').map(x=>'<div class="row"><b>'+esc(x.name)+'</b>'+button('Confirmar pago','confirmSale',x.id,'primary')+'</div>').join(''))+goals(s);
       else return false;
     }else if(r==='Supervisor'){
-      if(name==='Captaciones'||name==='Equipo de agentes')c.innerHTML=panel('Captaciones del equipo','Seguimiento compartido de los establecimientos.',registered(s,true));
-      else if(name==='Ventas del equipo'||name==='Metas y liquidación')c.innerHTML=goalPanel(s)+panel('Ventas del equipo','Ventas y liquidaciones compartidas.',saleTable(s.sales,true))+
-        panel('Liquidaciones','Documentos emitidos para el agente.',table(['Mes','Agente','Total'],s.payroll.map(p=>[esc(p.month),esc(p.agent),money(p.total)])));
+      const m=sup.month||month(),goal=(s.goals[month()]||{count:10}).count,sold=(n,mm)=>s.sales.filter(x=>(!n||x.agent===n)&&TEAM.includes(x.agent)&&x.status==='Pago confirmado'&&x.plan!=='Gratuito'&&x.date.slice(0,7)===mm),mine=s.prospects.filter(p=>p.agent===who()),
+        picker='<label class="monthPick">Calendario<input type="month" data-supmonth value="'+esc(m)+'"></label>',pct=(n,g)=>Math.round(n*100/g)+'%';
+      if(name==='Resumen'||name==='Ventas del equipo')c.innerHTML=panel(name==='Resumen'?'Resumen del equipo':'Ventas del equipo','Consolidado de planes pagados.',picker+'<div class="row"><b>Total del equipo: '+sold(null,m).length+' ventas</b>'+pill(pct(sold(null,m).length,goal*TEAM.length)+' de la meta')+'</div>'+table(['Agente','Ventas','Cumplimiento'],TEAM.map(n=>[esc(n),sold(n,m).length,pct(sold(n,m).length,goal)]))+saleTable(sold(null,m),true));
+      else if(name==='Equipo de agentes'){
+        const n=sup.agent;
+        c.innerHTML=panel('Equipo de agentes','Pulsa un nombre para ver su trabajo. Porcentaje del mes actual.',TEAM.map(t=>'<div class="row"><button type="button" class="btn '+(t===n?'primary':'soft')+'" data-supagent="'+esc(t)+'">'+esc(t)+'</button>'+pill(pct(sold(t,month()).length,goal)+' del mes')+'</div>').join(''))+
+          (n?panel(n,'Ventas pagadas y gestiones del periodo.',picker+'<h3>Establecimientos afiliados y pagados</h3>'+saleTable(sold(n,m))+'<h3>Gestiones</h3>'+table(['Establecimiento','Registro','Estado'],s.prospects.filter(p=>p.agent===n&&p.date.slice(0,7)===m).map(p=>[esc(p.name),dateText(p.date),esc(p.status)]))):'');
+      }
+      else if(name==='Estado de establecimiento')c.innerHTML=statusSearch()+panel('Captaciones del equipo','Quién registró cada establecimiento y en qué plazo se libera.',table(['Establecimiento','Captado por','Registro','Se libera en','Estado'],s.prospects.map(p=>[esc(p.name),esc(p.agent),dateText(p.date),active(p)?remaining(p.until)+' días':'Liberado',esc(p.status)])))+capture();
+      else if(name==='Metas')c.innerHTML=panel('Metas del mes','Clientes con plan pagado.',table(['Objetivo','Meta','Logrado','Avance'],[['Personal',SUPGOAL,mine.filter(p=>p.status==='Afiliado'&&p.date.slice(0,7)===month()).length],['Grupo',goal*TEAM.length,sold(null,month()).length]].map(x=>[x[0]+(x[0]==='Personal'?' (ejemplo)':''),x[1],x[2],pct(x[2],x[1])])));
+      else if(name==='Mis liquidaciones')c.innerHTML=liquidation(s);
+      else if(name==='Anticipo')c.innerHTML=advance(s);
+      else if(name==='Actualizar clave')c.innerHTML=panel('Actualizar clave','La cuenta la entrega administración.','<div class="workNotice">El cambio de clave estará disponible al conectar el acceso real de la plataforma.</div>');
       else return false;
     }else return false;
     updatePreview();return true;
@@ -196,7 +210,9 @@
     if(a.name==='Vendedor')a.menu=['Resumen','Reclutamiento de cliente','Estado de establecimiento','Ventas realizadas','Mis liquidaciones','Anticipo','Actualizar clave'];
     if(a.name==='Administrador general')a.menu=['Resumen','Establecimientos','Acuerdos de venta','Reclamos y llamados','Captaciones agentes','Historial de ventas','Personal y roles','Presupuestos de agentes','Liquidación de agentes','Política de anticipos','Planes y precios','Portal público','Bitácora subadministrador'];
     if(a.name==='Subadministrador')a.menu=['Resumen','Establecimientos y recibos','Acuerdos de venta','Captaciones','Asistente cobranza','Clientes y Score','Reclamos y llamados','Historial de ventas','Personal y presupuestos','Presupuestos de agentes','Liquidación de agentes','Roles de pago y anticipos','Bitácora'];
+    if(a.name==='Supervisor')a.menu=['Resumen','Equipo de agentes','Estado de establecimiento','Ventas del equipo','Metas','Mis liquidaciones','Anticipo','Actualizar clave'];
     originalRender(a);addProfile(a);
+    if(a.name==='Supervisor'){sup.agent=sup.month=null;render('Resumen')}
     if(a.name==='Vendedor')render('Resumen');
   };
   selectMenu=function(b,name){if(render(name)){
@@ -273,20 +289,20 @@
     e.preventDefault();const d=Object.fromEntries(new FormData(f)),s=read(),kind=f.dataset.workForm;
     if(kind==='lookup'){
       const q=norm(d.query),matches=[...s.prospects.map(p=>({...p,kind:'prospect'})),...s.sales.map(p=>({...p,kind:'sale'}))].filter(p=>norm(p.name).includes(q)||norm(p.identity||p.ruc).includes(q));
-      document.getElementById('workLookup').innerHTML=matches.length?matches.map(p=>'<div class="row"><b>'+esc(p.name)+'</b>'+pill(p.kind==='sale'&&['Pago confirmado','Plan gratuito'].includes(p.status)?'Vinculado a la red':p.kind==='prospect'&&active(p)?'En captación · '+remaining(p.until)+' días':p.kind==='sale'&&p.status==='Por confirmar'?'Afiliación por confirmar':'Disponible para reclutar',p.kind==='prospect'&&active(p)?'goldpill':'')+'</div>').join(''):'<div class="workNotice">No se encontraron coincidencias.</div>';return;
+      document.getElementById('workLookup').innerHTML=matches.length?matches.map(p=>'<div class="row"><b>'+esc(p.name)+'</b>'+pill(p.kind==='sale'&&['Pago confirmado','Plan gratuito'].includes(p.status)?'Vinculado a la red':p.kind==='prospect'&&active(p)?'Captado por '+p.agent+' · se libera en '+remaining(p.until)+' días':p.kind==='sale'&&p.status==='Por confirmar'?'Afiliación por confirmar':'Disponible para reclutar',p.kind==='prospect'&&active(p)?'goldpill':'')+'</div>').join(''):'<div class="workNotice">No se encontraron coincidencias.</div>';return;
     }
     if(kind==='capture'){
       const id=norm(d.identity);
       if(s.sales.some(x=>norm(x.identity)===id&&['Pago confirmado','Plan gratuito'].includes(x.status))){showToast('El establecimiento ya está vinculado a la red.');return}
       const p=s.prospects.find(x=>norm(x.identity||x.ruc)===id&&active(x));
       if(p){showToast('Captación vigente · '+remaining(p.until)+' días restantes.');return}
-      s.prospects.unshift({...d,id:uid(),agent:AGENT,date:date(),until:date(45),status:'En decisión'});
-      save(s);navigate('Reclutamiento de cliente');showToast('Establecimiento registrado');return;
+      s.prospects.unshift({...d,id:uid(),agent:who(),date:date(),until:date(45),status:'En decisión'});
+      save(s);navigate(role()==='Supervisor'?'Estado de establecimiento':'Reclutamiento de cliente');showToast('Establecimiento registrado');return;
     }
     if(kind==='advance'){
-      const count=s.advances.filter(a=>a.agent===AGENT&&a.date.slice(0,7)===month()).length;
+      const count=s.advances.filter(a=>a.agent===who()&&a.date.slice(0,7)===month()).length;
       if(!s.policy.enabled||Number(d.amount)>s.policy.max||Number(d.amount)<=0||count>=s.policy.limit){showToast('La solicitud supera la política vigente.');return}
-      s.advances.push({id:uid(),agent:AGENT,date:date(),amount:Number(d.amount),reason:d.reason,status:'Pendiente'});
+      s.advances.push({id:uid(),agent:who(),date:date(),amount:Number(d.amount),reason:d.reason,status:'Pendiente'});
     }else if(kind==='confirmSale'){
       const x=s.sales.find(y=>String(y.id)===f.dataset.id);if(!x)return;x.status='Pago confirmado';x.date=date();
       const p=s.prospects.find(y=>norm(y.identity||y.ruc)===norm(x.identity)&&norm(x.identity));if(p)p.status='Afiliado';
