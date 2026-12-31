@@ -85,3 +85,5 @@
 .clientModal .agentDialog{width:min(100%,920px);max-width:920px}.stmtData{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:10px 0}.stmtData div{border:1px solid #d8dce5;border-radius:8px;padding:8px}.stmtData small{display:block;color:#626a79}.clientModal .payInput{min-width:80px}.clientModal .table td,.clientModal .table th{padding:8px 4px}
 #sideItems button{background:#eef0f5;margin-bottom:5px;border-radius:10px}#sideItems button.active{background:#a91f24;color:#fff}
 #dashContent .panel>h2,#dashContent .sectionHead h2{background:#171923;color:#fff;border-radius:10px;padding:10px 14px}
+.payState{border:0;background:none;cursor:pointer;padding:0}.payState:after{content:' ＋ pagar';font-weight:700}
+@media print{body>#printSheet::before{content:'D  DIRECTO  ·  Conecta comercios y clientes';display:block;background:#111827;color:#ffd35a;font:800 18pt Manrope,Arial;padding:14px 18px;border-bottom:6px solid #c9272c;border-radius:8px;margin-bottom:18px;-webkit-print-color-adjust:exact;print-color-adjust:exact}}

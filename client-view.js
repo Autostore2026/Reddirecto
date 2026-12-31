@@ -256,8 +256,8 @@
     if(name==='Estatus Comercial')return statusSearchShop(s);
     if(name==='Nueva venta')return quoteForm(s);
     if(name==='Solicitudes de clientes')return panel('Solicitudes de clientes','Revisa las propuestas recibidas del comprador.',qs.length?qs.map(q=>'<div class="row"><div><b>'+esc(CLIENT)+' · '+esc(q.product)+'</b><small>'+money(q.entry)+' de entrada · '+q.count+' cuotas de '+money(q.installment)+'</small></div>'+pill(q.status,'goldpill')+(q.status==='Pendiente'?btn('Revisar','reviewQuote',q.id):'')+'</div>').join(''):'<p>No hay solicitudes recibidas.</p>');
-    if(name==='Cartera y cobros')return panel('Clientes en gestión de pagos','Pulsa el nombre para ver su compra.',s.credits.filter(c=>c.shop===merchantShop).map(c=>'<details class="fold"><summary><b>'+esc(CLIENT)+'</b><span>Saldo '+money(balance(c))+'</span></summary><p>'+esc(c.product)+'</p>'+plan(c)+'<button type="button" class="btn soft" data-stmt="edit" data-id="'+esc(c.id)+'">Editar estado de cuenta</button></details>').join('')||'<p>Sin compras registradas.</p>')+panel('Comprobantes recibidos','Revisa el pago antes de actualizar la cartera.',ps.length?ps.map(p=>'<details class="fold"><summary><b>'+esc(CLIENT)+'</b><span>'+money(p.amount)+'</span>'+pill(p.status,p.status==='Pendiente'?'goldpill':'')+'</summary>'+proof(p)+'</details>').join(''):'<p>No hay comprobantes pendientes.</p>')+
-      panel('Reclamos del cliente','Seguimiento de pagos reportados.',cs.map(c=>{const p=ps[ps.length-1];return '<details class="fold"><summary><b>'+esc(CLIENT)+'</b><span>'+date(c.date)+'</span>'+pill(c.status,'goldpill')+'</summary><p>'+esc(c.message)+'</p>'+(p?proof(p):'<p>Sin comprobante adjunto.</p>')+'</details>'}).join('')||'<p>No hay reclamos.</p>');
+    if(name==='Cartera y cobros')return panel('Clientes en gestión de pagos','Pulsa una cuota pendiente para registrar un pago en el local. Modificar valores requiere autorización de administración.',s.credits.filter(c=>c.shop===merchantShop).map(c=>'<details class="fold"><summary><b>'+esc(CLIENT)+'</b><span>Saldo '+money(balance(c))+'</span></summary><p>'+esc(c.product)+'</p>'+installments(c).map(q=>'<div class="row"><span>Cuota '+(q.i+1)+' · '+date(q.due)+' · '+money(q.amount-q.paid)+'</span>'+(q.paid<q.amount?'<button type="button" class="payState" title="Registrar pago" data-take="'+esc(c.id)+'" data-i="'+q.i+'">'+tag(q)+'</button>':tag(q))+'</div>').join('')+s.payments.filter(p=>p.credit===c.id&&p.at).map(p=>'<div class="row"><span>Pago en local '+money(p.amount)+' · '+esc(p.method)+' · '+new Date(p.at).toLocaleString('es-EC')+'</span>'+(Date.now()-p.at<9e5?'<button type="button" class="btn soft" data-void="'+esc(p.id)+'">Anular (15 min)</button>':pill('Bloqueado'))+'</div>').join('')+'<button type="button" class="btn soft" data-stmt="view" data-id="'+esc(c.id)+'">Ver estado de cuenta</button></details>').join('')||'<p>Sin compras registradas.</p>')+panel('Comprobantes recibidos','Revisa el pago antes de actualizar la cartera.',ps.some(p=>p.status==='Pendiente')?ps.filter(p=>p.status==='Pendiente').map(p=>'<details class="fold"><summary><b>'+esc(CLIENT)+'</b><span>'+money(p.amount)+'</span>'+pill(p.status,p.status==='Pendiente'?'goldpill':'')+'</summary>'+proof(p)+'</details>').join(''):'<p>No hay comprobantes pendientes.</p>')+
+      panel('Reclamos del cliente','Seguimiento de pagos reportados.',cs.map(c=>{const p=ps[ps.length-1];return '<details class="fold"><summary><b>'+esc(CLIENT)+'</b><span>'+date(c.date)+'</span>'+pill(c.status,'goldpill')+'</summary><p>'+esc(c.message)+'</p>'+(p?proof(p):'<p>Sin comprobante adjunto.</p>')+(c.status!=='Regularizado'?'<button type="button" class="btn sent" data-fix="'+esc(c.id)+'">Marcar como regularizado</button>':'')+'</details>'}).join('')||'<p>No hay reclamos.</p>');
     return null;
   }
   const isPaid=()=>shopList.find(p=>p.name===merchantShop)?.plan!=='Gratuito';
@@ -373,7 +373,7 @@
     if(name==='Reporte de cobranza'){
       if(info.plan!=='Empresarial')return panel('Reporte de cobranza','Disponible solo para el plan Empresarial.','');
       const sent=(s.collections||[]).filter(r=>r.shop===shop);
-      return panel('Enviar clientes a cobranza','Marca las deudas que quieres que gestionemos.',open.length?'<form data-shopform="collect">'+open.map(c=>'<label class="row"><span><input type="checkbox" name="credit" value="'+esc(c.id)+'"'+(sent.some(r=>r.credit===String(c.id))?' disabled':'')+'> '+esc(CLIENT)+' · '+esc(c.product)+'</span><b>'+money(balance(c))+'</b>'+pill(installments(c).some(q=>q.label==='Vencida')?'Vencida':'Por cobrar')+'</label>').join('')+'<div class="workActions"><button class="btn primary">Enviar a administración</button></div></form>':'<p>No hay saldos pendientes.</p>')+
+      return panel('Enviar clientes a cobranza','Marca las deudas que quieres que gestionemos.',open.length?'<form data-shopform="collect">'+open.map(c=>'<label class="row"><span><input type="checkbox" name="credit" value="'+esc(c.id)+'"'+(sent.some(r=>r.credit===String(c.id))?' checked disabled':'')+'> '+(sent.some(r=>r.credit===String(c.id))?'(Ya enviado) ':'')+esc(CLIENT)+' · '+esc(c.product)+'</span><b>'+money(balance(c))+'</b>'+pill(installments(c).some(q=>q.label==='Vencida')?'Vencida':'Por cobrar')+'</label>').join('')+'<div class="workActions"><button class="btn primary">Enviar a administración</button></div></form>':'<p>No hay saldos pendientes.</p>')+
         panel('Seguimiento de cobranza','Lo que reporte el asistente asignado.',sent.map(r=>'<div class="row"><span>Enviado el '+date(r.date)+'</span>'+pill(r.aide?'Asignado a '+r.aide:'Pendiente de asignar','goldpill')+'</div>'+callList(r)).join(''));
     }
     if(name==='Plan, recibos y perfil'){
@@ -464,6 +464,7 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
     if(!e.target.matches('[data-client-form="quote"]'))return;const s=read(),d=new FormData(e.target);
     [...EXTRA.map(x=>x[0]),'gps'].forEach(k=>{if(d.get(k))s.profile[k]=d.get(k)});save(s);
   },true);
+  document.addEventListener('input',e=>{if(!e.target.matches('[data-adminfind]'))return;const s=read(),q=e.target.value.trim().toLowerCase();document.getElementById('adminFound').innerHTML=q.length<3?'':CLIENT.toLowerCase().includes(q)||String(s.profile.id).includes(q)?clientData(s)+badge(s):'<p>Cliente no afiliado a la red.</p>'});
   const logoImg=(s,shop)=>s.logos?.[shop]?'<img class="shopLogo" alt="Logo" src="'+s.logos[shop]+'">':'';
   document.addEventListener('change',e=>{if(!e.target.matches('[data-logo]')||!e.target.files[0])return;const img=new Image(),url=URL.createObjectURL(e.target.files[0]);img.onload=()=>{const k=Math.min(1,240/img.width,120/img.height),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);const s=read();(s.logos=s.logos||{})[merchantShop]=c.toDataURL('image/png');save(s);URL.revokeObjectURL(url);navigate('Plan, recibos y perfil')};img.src=url});
   // Circuito de cobranza
@@ -480,6 +481,7 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
     let l=cobRows(s);if(aide)l=l.filter(x=>x.r.aide===activeAccount.person);
     const shops=(title,body)=>panel(title,'',cobPick()+(byShop(l).map(([shop,rows])=>'<details class="clientCredit"><summary><b>'+esc(shop)+'</b> · '+rows.length+' enviados</summary>'+rows.map(body).join('')+'</details>').join('')||'<p>No hay clientes en este mes.</p>'));
     const reports=()=>panel('Reporte de actividad','Consolidado por establecimiento.',cobPick()+(byShop(l).map(([shop,rows])=>'<div class="clientCredit">'+report(s,shop,rows)+'<div class="workActions">'+btnCob('pdf',shop,'Descargar PDF')+(aide?btnCob('send',shop,s.reports?.[shop+(cobMonth||monthNow())]?'Enviado':'Enviar al establecimiento',s.reports?.[shop+(cobMonth||monthNow())]):'')+'</div></div>').join('')||'<p>Sin actividad en este mes.</p>'));
+    if(boss&&name==='Estatus comercial')return panel('Estatus comercial','Busca por nombre o cédula.','<label class="clientSearch">Cliente<input data-adminfind placeholder="Nombre o cédula"></label><div id="adminFound"></div>');
     if(boss&&name==='Asistente cobranza')return shops('Cobranzas recibidas',x=>'<div class="row"><span>'+esc(CLIENT)+' · '+money(balance(x.c))+'</span>'+AIDES.map(a=>btnCob('assign',x.r.credit,x.r.aide?'Asignado a '+a:'Asignar a '+a,x.r.aide)).join('')+'</div>')+reports();
     if(!aide)return null;
     if(name==='Clientes de establecimientos asignados')return shops('Clientes de establecimientos asignados',x=>'<div class="row"><b>'+esc(CLIENT)+'</b><span>Cédula '+esc(s.profile.id)+' · '+esc(s.profile.phone)+' · '+esc(s.profile.address)+'</span></div>'+plan(x.c));
@@ -495,6 +497,18 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
   });
   document.addEventListener('submit',e=>{const f=e.target;if(!f.dataset.call)return;e.preventDefault();const s=read(),r=s.collections.find(r=>r.credit===f.dataset.call),d=Object.fromEntries(new FormData(f));(r.calls=r.calls||[]).push({...d,date:day(),time:new Date().toTimeString().slice(0,5)});save(s);navigate('Gestiones')});
   document.addEventListener('change',e=>{if(e.target.matches('[data-cobmonth]')){cobMonth=e.target.value;navigate(document.querySelector('#sideItems button.active').textContent)}});
+  document.addEventListener('click',e=>{
+    const t=e.target.closest('[data-take],[data-void],[data-fix]');if(!t)return;const s=read();
+    if(t.dataset.fix){const c=s.complaints.find(x=>String(x.id)===t.dataset.fix);c.status='Regularizado';save(s);navigate('Cartera y cobros');return}
+    if(t.dataset.take){const c=s.credits.find(x=>String(x.id)===t.dataset.take),q=installments(c)[t.dataset.i];
+      modal('Registrar pago en el local','<p>'+esc(CLIENT)+' · '+esc(c.product)+' · Cuota '+(q.i+1)+'</p><form class="agentForm" data-takeform="'+esc(c.id)+'" data-i="'+q.i+'">'+field('Valor ($)','amount','number',(q.amount-q.paid).toFixed(2),'required min="0.01" step="0.01" max="'+(q.amount-q.paid).toFixed(2)+'"')+'<label>Forma de pago<select name="method"><option>Efectivo</option><option>Transferencia</option><option>Cheque</option></select></label>'+field('Observación','note','text','')+'<div class="full"><p>Fecha y hora se guardan solas. Podrás anularlo solo durante 15 minutos.</p><button class="btn primary">Guardar pago</button></div></form>');return}
+    const p=s.payments.find(x=>String(x.id)===t.dataset.void);if(!p||Date.now()-p.at>=9e5){showToast('El pago ya está bloqueado');return}
+    const c=s.credits.find(x=>x.id===p.credit);c.allocations=installments(c).map(q=>q.paid);c.allocations[p.index]=Math.round((c.allocations[p.index]-p.amount)*100)/100;c.paid=Math.round((c.paid-p.amount)*100)/100;s.payments=s.payments.filter(x=>x!==p);save(s);navigate('Cartera y cobros');
+  });
+  document.addEventListener('submit',e=>{const f=e.target;if(!f.dataset.takeform)return;e.preventDefault();const s=read(),c=s.credits.find(x=>String(x.id)===f.dataset.takeform),d=Object.fromEntries(new FormData(f)),i=Number(f.dataset.i),amount=Number(d.amount);
+    c.allocations=installments(c).map(q=>q.paid);c.allocations[i]=Math.round((c.allocations[i]+amount)*100)/100;c.paid=Math.round((c.paid+amount)*100)/100;
+    s.payments.push({id:uid(),credit:c.id,index:i,shop:c.shop,amount,method:d.method,file:'Pago en el local',date:day(),at:Date.now(),status:'Confirmado'});save(s);f.closest('.clientModal').remove();navigate('Cartera y cobros');showToast('Pago registrado');
+  });
   function navigate(name){
     const cv=cobView(name);if(cv!==null){document.getElementById('dashContent').innerHTML=cv;document.querySelectorAll('#sideItems button').forEach(x=>x.classList.toggle('active',x.textContent===name));return true}
     if(name==='Textos legales'&&activeAccount?.name==='Administrador general'){showAdmin();document.querySelectorAll('#sideItems button').forEach(x=>x.classList.toggle('active',x.textContent===name));return true}
@@ -510,8 +524,7 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
         (d.status==='Pendiente'?btn('Aprobar calendario','approveDraft',d.id,'primary')+' '+btn('Rechazar','rejectDraft',d.id):'')+'</div>').join(''):'<p>No hay condiciones pendientes.</p>');
     }else if(['Administrador general','Subadministrador'].includes(r)&&name==='Reclamos y llamados'){
       html=panel('Reclamos y llamados','Seguimiento interno de pagos que el cliente reporta como pendientes de actualización.',
-        s.complaints.length?s.complaints.map(c=>'<div class="row"><div><b>'+esc(c.shop)+'</b><small>'+esc(c.message)+' · '+date(c.date)+'</small></div>'+pill(c.status,'goldpill')+
-          (c.status==='Abierto'?btn('Registrar atención','attendComplaint',c.id,'primary'):'')+'</div>').join(''):'<p>No hay reclamos registrados.</p>')+
+        (s.complaints.filter(c=>c.status!=='Regularizado').map(c=>{const p=s.payments.filter(p=>p.shop===c.shop).pop();return '<div class="row"><div><b>'+esc(c.shop)+' · '+esc(CLIENT)+'</b><small>'+esc(c.message)+' · '+date(c.date)+'</small><small>'+(p?'Pago reportado: '+money(p.amount)+' · '+esc(p.method)+' · '+date(p.date)+' · '+esc(p.status):'Sin pago adjunto')+'</small></div>'+pill(c.status,'goldpill')+(c.status==='Abierto'?btn('Llamado de atención','attendComplaint',c.id,'primary'):'')+'</div>'}).join('')||'<p>No hay reclamos pendientes.</p>'))+
         panel('Correcciones de identidad','Solicitudes recibidas del comprador.',s.corrections.length?s.corrections.map(c=>'<div class="row"><b>'+esc(c.message)+'</b>'+pill(c.status,'goldpill')+'</div>').join(''):'<p>No hay solicitudes.</p>');
     }
     if(html===null)return false;
@@ -615,7 +628,7 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
       save(s);navigate('Acuerdos de venta');showToast('Acuerdo actualizado');return;
     }
     if(action==='attendComplaint'){
-      const c=s.complaints.find(x=>String(x.id)===id);if(c){c.status='Atendido por administración';save(s);navigate('Reclamos y llamados');showToast('Seguimiento registrado')}return;
+      const c=s.complaints.find(x=>String(x.id)===id);if(c){c.status='Llamado de atención enviado';save(s);navigate('Reclamos y llamados');showToast('Seguimiento registrado')}return;
     }
     if(action==='invitation'){
       const q=s.quotes.find(x=>String(x.id)===id);if(q)invitationDetail(q,q.status==='Visita confirmada');return;
@@ -670,9 +683,9 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
     }
     if(action==='reviewQuote'){
       const q=s.quotes.find(x=>String(x.id)===id);if(!q)return;
-      modal('Responder cotización','<p>'+esc(q.product)+' · '+money(q.installment)+' por cuota</p><form class="agentForm" data-client-form="reviewQuote" data-id="'+esc(id)+'">'+
+      modal('Solicitud del cliente',clientData(s)+[['Producto',q.product],['Modalidad',q.method],['Entrada / abono inicial',money(q.entry)],['Cuotas',q.count+' de '+money(q.installment)],['Frecuencia',q.frequency],['Forma de pago',q.instrument]].map(([k,v])=>'<div class="row"><b>'+k+'</b><span>'+esc(v||'—')+'</span></div>').join('')+'<form class="agentForm" data-client-form="reviewQuote" data-id="'+esc(id)+'">'+
         '<label>Respuesta<select name="result"><option>Aprobada</option><option>Ajustes solicitados</option><option>Rechazada</option></select></label>'+
-        field('Vigencia hasta','until','date',add(day(),7),'required min="'+day()+'"')+field('Horario o cita','visit','text','Lunes a viernes, 09:00 a 17:00')+
+        field('Vigencia de la cotización (días)','days','number',s.validity?.[q.shop]||7,'required min="1" max="60"')+field('Horario o cita','visit','text','Lunes a viernes, 09:00 a 17:00')+
         '<label class="full">Mensaje y dirección del local<textarea name="note">Av. Central, Durán. Ubicación de ejemplo: -2.17, -79.83</textarea></label><div class="full"><button class="btn primary">Enviar respuesta</button></div></form>');return;
     }
     if(action==='reviewPayment'){
@@ -748,7 +761,7 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
       s.saleDrafts.push({id:uid(),shop:merchantShop,product:d.product,total:Number(d.total),count:Number(d.count),frequency:d.frequency,interval:Number(d.interval)||15,method:d.method,start:d.start,due:d.due,grace:Number(d.grace),status:'Pendiente'});
     }else if(type==='reviewQuote'){
       const q=s.quotes.find(x=>String(x.id)===f.dataset.id);if(!q)return;
-      Object.assign(q,{status:d.result,until:d.result==='Aprobada'?d.until:'',visit:d.visit,note:d.note});
+      (s.validity=s.validity||{})[q.shop]=Number(d.days);Object.assign(q,{status:d.result,until:d.result==='Aprobada'?add(day(),Number(d.days)):'',visit:d.visit,note:d.note});
     }else if(type==='complaint'){
       const c=s.credits.find(x=>String(x.id)===d.credit);if(!c)return;
       s.complaints.push({id:uid(),shop:c.shop,message:d.message,date:day(),status:'Abierto'});

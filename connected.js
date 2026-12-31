@@ -169,8 +169,8 @@
   function render(name){
     const s=read(),r=role(),c=document.getElementById('dashContent');
     if(r==='Vendedor'){
-      if(name==='Resumen')c.innerHTML=panel('Establecimientos registrados','Seguimiento de captaciones vigentes y anteriores.',registered(s)+button('Reclutar cliente','recruit','','primary'));
-      else if(name==='Reclutamiento de cliente')c.innerHTML=capture()+panel('Establecimientos registrados','Cada registro conserva su fecha de protección.',registered(s));
+      if(name==='Resumen')c.innerHTML=panel('Establecimientos captados','Seguimiento de captaciones vigentes y anteriores.',registered(s)+button('Reclutar cliente','recruit','','primary'));
+      else if(name==='Reclutamiento de cliente')c.innerHTML=capture()+panel('Establecimientos captados','Cada registro conserva su fecha de protección.',registered(s));
       else if(name==='Estado de establecimiento')c.innerHTML=statusSearch();
       else if(name==='Ventas realizadas')c.innerHTML=monthlySales(s);
       else if(name==='Mis liquidaciones')c.innerHTML=liquidation(s);
@@ -199,7 +199,7 @@
       else if(name==='Equipo de agentes'){
         const n=sup.agent;
         c.innerHTML=panel('Equipo de agentes','Pulsa un nombre para ver su trabajo. Porcentaje del mes actual.',TEAM.map(t=>'<div class="row"><button type="button" class="btn '+(t===n?'primary':'soft')+'" data-supagent="'+esc(t)+'">'+esc(t)+'</button>'+pill(pct(sold(t,month()).length,goal)+' del mes')+'</div>').join(''))+
-          (n?panel(n,'Ventas pagadas y gestiones del periodo.',picker+'<h3>Establecimientos afiliados y pagados</h3>'+saleTable(sold(n,m))+'<h3>Gestiones</h3>'+table(['Establecimiento','Registro','Estado'],s.prospects.filter(p=>p.agent===n&&p.date.slice(0,7)===m).map(p=>[esc(p.name),dateText(p.date),esc(p.status)]))):'');
+          (n?panel(n,'Ventas pagadas y gestiones del periodo.',picker+'<h3>Establecimientos afiliados y pagados</h3>'+saleTable(sold(n,m))+'<h3>Establecimientos captados en el mes</h3>'+(s.prospects.filter(p=>p.agent===n&&p.date.slice(0,7)===m).map(p=>'<details class="fold"><summary><b>'+esc(p.name)+'</b><span>'+dateText(p.date)+' · '+esc(p.status)+'</span></summary>'+[['RUC o cédula',p.ruc],['Dirección',p.address],['Teléfono',p.phone],['Contacto',p.contact],['GPS',p.gps]].map(([k,v])=>'<div class="row"><b>'+k+'</b><span>'+esc(v||'—')+'</span></div>').join('')+(p.gps?'<a class="btn soft" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(p.gps)+'">📍 Ver ubicación en el mapa</a>':'')+'</details>').join('')||'<p>Sin captaciones en este mes.</p>')):'');
       }
       else if(name==='Estado de establecimiento')c.innerHTML=statusSearch()+panel('Captaciones del equipo','Quién registró cada establecimiento y en qué plazo se libera.',table(['Establecimiento','Captado por','Registro','Se libera en','Estado'],s.prospects.map(p=>[esc(p.name),esc(p.agent),dateText(p.date),active(p)?remaining(p.until)+' días':'Liberado',esc(p.status)])))+capture();
       else if(name==='Metas')c.innerHTML=panel('Metas del mes','Clientes con plan pagado.',table(['Objetivo','Meta','Logrado','Avance'],[['Personal',SUPGOAL,mine.filter(p=>p.status==='Afiliado'&&p.date.slice(0,7)===month()).length],['Grupo',(s.groupGoals?.[month()]||{count:30}).count,sold(null,month()).length]].map(x=>[x[0]+(x[0]==='Personal'?' (ejemplo)':''),x[1],x[2],pct(x[2],x[1])])));
@@ -220,7 +220,7 @@
     if(a.name==='Vendedor')a.menu=['Resumen','Reclutamiento de cliente','Estado de establecimiento','Ventas realizadas','Mis liquidaciones','Anticipo','Actualizar clave'];
     if(a.name==='Administrador general')a.menu=['Resumen','Establecimientos','Acuerdos de venta','Reclamos y llamados','Captaciones agentes','Historial de ventas','Personal y roles','Presupuestos de agentes','Liquidación de agentes','Política de anticipos','Planes y precios','Portal público','Bitácora subadministrador'];
     if(a.name==='Subadministrador')a.menu=['Resumen','Establecimientos y recibos','Acuerdos de venta','Captaciones','Asistente cobranza','Clientes y Score','Reclamos y llamados','Historial de ventas','Personal y presupuestos','Presupuestos de agentes','Liquidación de agentes','Roles de pago y anticipos','Bitácora'];
-    if(a.name==='Supervisor')a.menu=['Resumen','Equipo de agentes','Estado de establecimiento','Ventas del equipo','Metas','Mis liquidaciones','Anticipo','Actualizar clave'];
+    if(a.name==='Supervisor')a.menu=['Resumen','Equipo de agentes','Estado de establecimiento','Metas','Mis liquidaciones','Anticipo','Actualizar clave'];
     if(a.name==='Asistente de cobranza')a.menu=['Resumen','Clientes de establecimientos asignados','Gestiones','Reporte de actividad','Mis liquidaciones','Anticipo','Actualizar clave'];
     if(a.name==='Administrador general'&&!a.menu.includes('Asistente cobranza'))a.menu.splice(4,0,'Asistente cobranza','Estatus comercial');
     if(a.name==='Subadministrador')a.menu=a.menu.filter(x=>x!=='Bitácora'&&x!=='Presupuestos de agentes').map(x=>x==='Clientes y Score'?'Estatus comercial':x);
