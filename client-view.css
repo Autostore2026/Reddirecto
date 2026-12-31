@@ -80,3 +80,8 @@
 .dueBar .late{background:#ffd3dc;border-color:#e0556f;color:#7a0d22}.dueBar .today{background:#ffec8a;border-color:#d9b500}.dueBar .soon{background:#ffd9ad;border-color:#f68b1f}.dueBar .future{background:#cdeeff;border-color:#4db5e8;color:#06384f}.dueBar .got{background:#c9f5dc;color:#08532d}.dueBar .sold{background:#b91c1c;color:#fff}.dueBar .all{background:#111827;color:#ffd35a}
 [data-step2] .agentForm label[hidden],.agentForm>[hidden],.check[hidden]{display:none!important}
 .btn.sent{background:#15803d;color:#fff}.shopLogo{max-width:180px;max-height:90px;display:block;margin-bottom:8px}
+.approved{margin-bottom:16px}.approved>summary{cursor:pointer;background:#15803d;color:#fff;border-radius:12px;padding:13px 16px;font-weight:800}.approved>summary b{background:#fff;color:#15803d;border-radius:99px;padding:1px 10px;margin-left:8px}.approved .visitAlerts{position:static;margin-top:8px}
+.fold{border-bottom:1px solid var(--line);padding:10px 0}.fold summary{cursor:pointer;display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap}.proofImg{max-width:100%;max-height:320px}
+.clientModal .agentDialog{width:min(100%,920px);max-width:920px}.stmtData{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:10px 0}.stmtData div{border:1px solid #d8dce5;border-radius:8px;padding:8px}.stmtData small{display:block;color:#626a79}.clientModal .payInput{min-width:80px}.clientModal .table td,.clientModal .table th{padding:8px 4px}
+#sideItems button{background:#eef0f5;margin-bottom:5px;border-radius:10px}#sideItems button.active{background:#a91f24;color:#fff}
+#dashContent .panel>h2,#dashContent .sectionHead h2{background:#171923;color:#fff;border-radius:10px;padding:10px 14px}

@@ -164,7 +164,7 @@
   document.addEventListener('click',e=>{const b=e.target.closest('[data-supagent]');if(b){sup.agent=b.dataset.supagent;render('Equipo de agentes')}});
   document.addEventListener('change',e=>{if(e.target.matches('[data-supmonth]')){sup.month=e.target.value;render(document.querySelector('#sideItems button.active')?.textContent||'Resumen')}});
   function groupBox(s){const m=month(),g=s.groupGoals?.[m]||{count:30,amount:3600},l=s.sales.filter(x=>TEAM.includes(x.agent)&&x.status==='Pago confirmado'&&x.plan!=='Gratuito'&&x.date.slice(0,7)===m),total=l.reduce((n,x)=>n+Number(s.plans[x.plan]||0),0),p=Math.round(l.length*100/g.count);
-    return '<section class="goalPanel"><div><span class="workEyebrow">Presupuesto mensual del grupo</span><h2>Mi cumplimiento: '+p+'%</h2><p>'+l.length+' de '+g.count+' clientes · Monto $'+total.toFixed(2)+' de $'+Number(g.amount).toFixed(2)+'</p></div></section>'}
+    return '<section class="goalPanel"><div class="goalHeading"><span class="workEyebrow">Presupuesto mensual del grupo</span><h2>Mi cumplimiento</h2><p>Periodo '+m+' · Planes pagados</p></div><div class="goalBody"><div class="goalRing" style="--progress:'+Math.min(100,p)+'%"><div><b>'+p+'%</b><small>cumplido</small></div></div><div class="goalText"><b>'+l.length+' de '+g.count+' clientes</b><span>'+Math.max(0,g.count-l.length)+' para alcanzar la meta</span></div><div class="goalAmount">Monto de planes <b>$'+total.toFixed(2)+'</b> de $'+Number(g.amount).toFixed(2)+'</div></div></section>'}
   document.addEventListener('submit',e=>{if(!e.target.matches('[data-group]'))return;e.preventDefault();const s=read(),d=Object.fromEntries(new FormData(e.target));(s.groupGoals=s.groupGoals||{})[month()]={count:Math.max(1,Number(d.count)),amount:Number(d.amount)};save(s);showToast('Presupuesto de grupo guardado')});
   function render(name){
     const s=read(),r=role(),c=document.getElementById('dashContent');
@@ -207,7 +207,7 @@
       else if(name==='Anticipo')c.innerHTML=advance(s);
       else if(name==='Actualizar clave')c.innerHTML=panel('Actualizar clave','La cuenta la entrega administración.','<div class="workNotice">El cambio de clave estará disponible al conectar el acceso real de la plataforma.</div>');
       else return false;
-      c.insertAdjacentHTML('afterbegin',groupBox(s));
+      document.querySelector('.workProfile .goalPanel')?.remove();document.querySelector('.workProfile')?.insertAdjacentHTML('beforeend',groupBox(s));
     }else return false;
     updatePreview();return true;
   }
