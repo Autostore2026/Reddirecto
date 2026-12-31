@@ -295,6 +295,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   const who=()=>role()==='Vendedor'?AGENT:activeAccount.person;
   document.addEventListener('click',e=>{const b=e.target.closest('[data-supagent]');if(b){sup.agent=b.dataset.supagent;render('Equipo de agentes')}});
   document.addEventListener('change',e=>{if(e.target.matches('[data-supmonth]')){sup.month=e.target.value;render(document.querySelector('#sideItems button.active')?.textContent||'Resumen')}});
+  const agentGoal=(n,done,g)=>{const p=Math.round(done*100/g);return '<section class="goalPanel"><div class="goalHeading"><span class="workEyebrow">Meta y cumplimiento</span><h2>'+esc(n)+'</h2></div><div class="goalBody"><div class="goalRing" style="--progress:'+Math.min(100,p)+'%"><div><b>'+p+'%</b><small>cumplido</small></div></div><div class="goalText"><b>'+done+' de '+g+' clientes</b><span>'+(done>=g?'✓ Meta alcanzada':'Le faltan '+(g-done)+' para llegar')+'</span></div></div></section>'};
   function groupBox(s){const m=month(),g=s.groupGoals?.[m]||{count:30,amount:3600},l=s.sales.filter(x=>TEAM.includes(x.agent)&&x.status==='Pago confirmado'&&x.plan!=='Gratuito'&&x.date.slice(0,7)===m),total=l.reduce((n,x)=>n+Number(s.plans[x.plan]||0),0),p=Math.round(l.length*100/g.count);
     return '<section class="goalPanel"><div class="goalHeading"><span class="workEyebrow">Presupuesto mensual del grupo</span><h2>Mi cumplimiento</h2><p>Periodo '+m+' · Planes pagados</p></div><div class="goalBody"><div class="goalRing" style="--progress:'+Math.min(100,p)+'%"><div><b>'+p+'%</b><small>cumplido</small></div></div><div class="goalText"><b>'+l.length+' de '+g.count+' clientes</b><span>'+Math.max(0,g.count-l.length)+' para alcanzar la meta</span></div><div class="goalAmount">Monto de planes <b>$'+total.toFixed(2)+'</b> de $'+Number(g.amount).toFixed(2)+'</div></div></section>'}
   document.addEventListener('submit',e=>{if(!e.target.matches('[data-group]'))return;e.preventDefault();const s=read(),d=Object.fromEntries(new FormData(e.target));(s.groupGoals=s.groupGoals||{})[month()]={count:Math.max(1,Number(d.count)),amount:Number(d.amount)};save(s);showToast('Presupuesto de grupo guardado')});
@@ -331,9 +332,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       else if(name==='Equipo de agentes'){
         const n=sup.agent;
         c.innerHTML=panel('Equipo de agentes','Pulsa un nombre para ver su trabajo. Porcentaje del mes actual.',TEAM.map(t=>'<div class="row"><button type="button" class="btn '+(t===n?'primary':'soft')+'" data-supagent="'+esc(t)+'">'+esc(t)+'</button>'+pill(pct(sold(t,month()).length,goal)+' del mes')+'</div>').join(''))+
-          (n?panel(n,'Ventas pagadas y gestiones del periodo.',picker+'<h3>Establecimientos afiliados y pagados</h3>'+saleTable(sold(n,m))+'<h3>Establecimientos captados en el mes</h3>'+(s.prospects.filter(p=>p.agent===n&&p.date.slice(0,7)===m).map(p=>'<details class="fold"><summary><b>'+esc(p.name)+'</b><span>'+dateText(p.date)+' · '+esc(p.status)+'</span></summary>'+[['RUC o cédula',p.ruc],['Dirección',p.address],['Teléfono',p.phone],['Contacto',p.contact],['GPS',p.gps]].map(([k,v])=>'<div class="row"><b>'+k+'</b><span>'+esc(v||'—')+'</span></div>').join('')+(p.gps?'<a class="btn soft" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(p.gps)+'">📍 Ver ubicación en el mapa</a>':'')+'</details>').join('')||'<p>Sin captaciones en este mes.</p>')):'');
+          (n?panel(n,'Ventas pagadas y gestiones del periodo.',picker+agentGoal(n,sold(n,m).length,(s.goals[m]||{count:10}).count)+'<h3>Establecimientos afiliados y pagados</h3>'+saleTable(sold(n,m))+'<h3>Establecimientos captados en el mes</h3>'+(s.prospects.filter(p=>p.agent===n&&p.date.slice(0,7)===m).map(p=>'<details class="fold"><summary><b>'+esc(p.name)+'</b><span>'+dateText(p.date)+' · '+esc(p.status)+'</span></summary>'+[['RUC o cédula',p.ruc],['Dirección',p.address],['Teléfono',p.phone],['Contacto',p.contact],['GPS',p.gps]].map(([k,v])=>'<div class="row"><b>'+k+'</b><span>'+esc(v||'—')+'</span></div>').join('')+(p.gps?'<a class="btn soft" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(p.gps)+'">📍 Ver ubicación en el mapa</a>':'')+'</details>').join('')||'<p>Sin captaciones en este mes.</p>')):'');
       }
-      else if(name==='Estado de establecimiento')c.innerHTML=statusSearch()+panel('Captaciones del equipo','Quién registró cada establecimiento y en qué plazo se libera.',table(['Establecimiento','Captado por','Registro','Se libera en','Estado'],s.prospects.map(p=>[esc(p.name),esc(p.agent),dateText(p.date),active(p)?remaining(p.until)+' días':'Liberado',esc(p.status)])))+capture();
+      else if(name==='Estado de establecimiento')c.innerHTML=statusSearch()+panel('Captaciones del equipo · '+(sup.month||month()),'Cambia el mes para ver el historial.','<label class="monthPick">Mes<input type="month" data-supmonth value="'+(sup.month||month())+'"></label>'+table(['Establecimiento','Captado por','Registro','Se libera en','Estado'],s.prospects.filter(p=>p.date.slice(0,7)===(sup.month||month())).map(p=>[esc(p.name),esc(p.agent),dateText(p.date),active(p)?remaining(p.until)+' días':'Liberado',esc(p.status)])))+capture();
       else if(name==='Metas')c.innerHTML=panel('Metas del mes','Clientes con plan pagado.',table(['Objetivo','Meta','Logrado','Avance'],[['Personal',SUPGOAL,mine.filter(p=>p.status==='Afiliado'&&p.date.slice(0,7)===month()).length],['Grupo',(s.groupGoals?.[month()]||{count:30}).count,sold(null,month()).length]].map(x=>[x[0]+(x[0]==='Personal'?' (ejemplo)':''),x[1],x[2],pct(x[2],x[1])])));
       else if(name==='Mis liquidaciones')c.innerHTML=liquidation(s);
       else if(name==='Anticipo')c.innerHTML=advance(s);
@@ -353,7 +354,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     if(a.name==='Administrador general')a.menu=['Resumen','Establecimientos','Acuerdos de venta','Reclamos y llamados','Captaciones agentes','Historial de ventas','Personal y roles','Presupuestos de agentes','Liquidación de agentes','Política de anticipos','Planes y precios','Portal público','Bitácora subadministrador'];
     if(a.name==='Subadministrador')a.menu=['Resumen','Establecimientos y recibos','Acuerdos de venta','Captaciones','Asistente cobranza','Clientes y Score','Reclamos y llamados','Historial de ventas','Personal y presupuestos','Presupuestos de agentes','Liquidación de agentes','Roles de pago y anticipos','Bitácora'];
     if(a.name==='Supervisor')a.menu=['Resumen','Equipo de agentes','Estado de establecimiento','Metas','Mis liquidaciones','Anticipo','Actualizar clave'];
-    if(a.name==='Asistente de cobranza')a.menu=['Resumen','Clientes de establecimientos asignados','Gestiones','Reporte de actividad','Mis liquidaciones','Anticipo','Actualizar clave'];
+    if(a.name==='Asistente de cobranza')a.menu=['Resumen','Clientes de establecimientos asignados','Reporte de actividad','Mis liquidaciones','Anticipo','Actualizar clave'];
     if(a.name==='Administrador general'&&!a.menu.includes('Asistente cobranza'))a.menu.splice(4,0,'Asistente cobranza','Estatus comercial');
     if(a.name==='Subadministrador')a.menu=a.menu.filter(x=>x!=='Bitácora'&&x!=='Presupuestos de agentes').map(x=>x==='Clientes y Score'?'Estatus comercial':x);
     if(a.name==='Administrador general')a.menu=a.menu.map(x=>x==='Presupuestos de agentes'?'Personal y presupuestos':x);
@@ -731,7 +732,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     '<label class="clientSearch">Buscar establecimiento<input id="directorySearch" placeholder="Nombre o ciudad"></label><div class="clientCards">'+shopList.map(p=>
       '<article class="clientCredit" data-shop-text="'+esc((p.name+' '+p.city).toLowerCase())+'"><span class="clientKicker">'+esc(p.city)+'</span><h3>'+esc(p.name)+'</h3><p>'+esc(p.address)+'</p>'+
       (linked(s,p.name)?pill('Vinculado'):s.links.some(l=>l.shop===p.name&&l.status==='Pendiente')?pill('Solicitud pendiente','goldpill'):pill('Afiliado a la red'))+
-      '<div class="clientActions">'+btn('Ver información','shop',p.name)+(s.links.some(l=>l.shop===p.name&&['Pendiente','Vinculado'].includes(l.status))?'':btn('Solicitar vinculación','requestLink',p.name,'primary'))+'</div></article>').join('')+'</div>');}
+      '<div class="clientActions">'+btn('Ver información','shop',p.name)+(s.links.some(l=>l.shop===p.name&&['Pendiente','Vinculado'].includes(l.status))?'':btn('Solicitar vinculación','requestLink',p.name,'primary'))+'</div>'+(p.plan==='Gratuito'?'':'<small>Al vincularte, este comercio podrá ver tu categoría.</small>')+'</article>').join('')+'</div>');}
   const inviteText='Te invito a conocer Directo Ecuador. Afíliate gratis para descubrir comercios y ofertas, enviar propuestas de compra y consultar tus cuotas y pagos desde tu perfil.';
   function inviteView(){
     const link=location.protocol==='https:'||location.protocol==='http:'?location.origin+location.pathname:'';
@@ -837,12 +838,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   function statusSearchShop(s){return panel('Estatus comercial','Busca por nombre o cédula a clientes vinculados. Para afiliados sin vinculación escribe el nombre completo o la cédula completa.','<label class="clientSearch">Buscar cliente<input id="nvSearch" placeholder="Nombre o cédula"></label><div id="nvResult"></div>')}
   function findClient(s,q){
     const l=linked(s,merchantShop),name=CLIENT.toLowerCase(),id=String(s.profile.id);
-    if(!(l?q.length>=3&&(name.includes(q)||id.includes(q)):q===name||q===id))return q.length<3?'':'<p>Sin resultados.</p>';
-    if(!l)return '<div class="row"><b>'+esc(CLIENT)+'</b>'+pill('Cliente afiliado a la red')+'</div>';
-    const head='<div class="row"><b>'+esc(CLIENT)+'</b><span>Cédula '+esc(id)+'</span></div>'+pill('Vinculado');
-    if(!isPaid())return head;
-    if(passValid(s,merchantShop)&&status(s).name)return head+badge(s)+'<p>Pase vigente hasta '+date(s.passes[merchantShop])+'</p>';
-    return head+'<p><b>Sin pase adjunto</b></p>'+(s.passAsk?.[merchantShop]?pill('Pase solicitado'):'<p>Se comparte cuando el cliente envía una solicitud de compra.</p>');
+    if(q.length<3)return '';
+    if(!(l?name.includes(q)||id.includes(q):q===name||q===id))return '<p>Sin resultados: no se encontró en la red con ese dato. Si no está vinculado, escribe el nombre o la cédula completa.</p>';
+    const head='<div class="row"><b>'+esc(CLIENT)+'</b>'+pill('Pertenece a la red')+'</div>'+(l?'<div class="row"><span>Cédula '+esc(id)+'</span>'+pill('Vinculado')+'</div>':'');
+    return head+(l&&isPaid()?badge(s):'');
   }
   function passControl(s,shop){
     if(shopList.find(p=>p.name===shop)?.plan==='Gratuito')return '';
@@ -944,7 +943,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     if(name==='Reporte de cobranza'){
       if(info.plan!=='Empresarial')return panel('Reporte de cobranza','Disponible solo para el plan Empresarial.','');
       const sent=(s.collections||[]).filter(r=>r.shop===shop);
-      return panel('Enviar clientes a cobranza','Marca las deudas que quieres que gestionemos.',open.length?'<form data-shopform="collect">'+open.map(c=>'<label class="row"><span><input type="checkbox" name="credit" value="'+esc(c.id)+'"'+(sent.some(r=>r.credit===String(c.id))?' checked disabled':'')+'> '+(sent.some(r=>r.credit===String(c.id))?'(Ya enviado) ':'')+esc(CLIENT)+' · '+esc(c.product)+'</span><b>'+money(balance(c))+'</b>'+pill(installments(c).some(q=>q.label==='Vencida')?'Vencida':'Por cobrar')+'</label>').join('')+'<div class="workActions"><button class="btn primary">Enviar a administración</button></div></form>':'<p>No hay saldos pendientes.</p>')+
+      const pend=open.filter(c=>!sent.some(r=>r.credit===String(c.id)));
+      return panel('Enviar clientes a cobranza','Marca las deudas que quieres que gestionemos.',(pend.length?'<form data-shopform="collect">'+pend.map(c=>'<label class="row"><span><input type="checkbox" name="credit" value="'+esc(c.id)+'"> '+esc(CLIENT)+' · '+esc(c.product)+'</span><b>'+money(balance(c))+'</b>'+pill(installments(c).some(q=>q.due<day()&&q.paid<q.amount)?'Vencida':'Por cobrar')+'</label>').join('')+'<div class="workActions"><button class="btn primary">Enviar a administración</button></div></form>':'')+open.filter(c=>!pend.includes(c)).map(c=>'<div class="row"><span>'+esc(CLIENT)+' · '+esc(c.product)+' · '+money(balance(c))+'</span><span class="est ok">✓ Ya está enviado</span></div>').join('')+(open.length?'':'<p>No hay saldos pendientes.</p>'))+
         panel('Seguimiento de cobranza','Lo que reporte el asistente asignado.',sent.map(r=>'<div class="row"><span>Enviado el '+date(r.date)+'</span>'+pill(r.aide?'Asignado a '+r.aide:'Pendiente de asignar','goldpill')+'</div>'+callList(r)).join(''));
     }
     if(name==='Plan, recibos y perfil'){
@@ -987,7 +987,7 @@ Directo es responsable de los datos de registro, el historial en la plataforma y
 Datos: nombres, cédula, nacionalidad, ciudad, teléfono, correo, WhatsApp; al comprar: domicilio, GPS (opcional) y referencias; solicitudes, cotizaciones, cuotas, pagos, atrasos y categoría (Oro, Plata, Bronce o Rojo).
 Fines: crear la cuenta, tramitar solicitudes, estados de cuenta, calcular la categoría y gestionar cobros.
 La categoría se calcula según los pagos registrados. Puede pedir explicación, corrección y revisión por una persona. No aprueba ni niega una compra por sí sola.
-Se comparte con el establecimiento al que envía su solicitud y con quien gestione su cobranza. No se muestran deudas ni compras con otros comercios.
+La categoría la ven los establecimientos con plan pagado a los que usted se vincule. Sus datos se comparten con el establecimiento al que envía su solicitud y con quien gestione su cobranza. No se muestran deudas ni compras con otros comercios.
 Referencias: el cliente declara que las informó y aceptaron. No se les cobrarán sus deudas.
 Conservación: [definir plazos]. El cumplimiento de pagos se conserva solo el tiempo que permita la ley.
 Derechos: acceso, rectificación, eliminación, oposición, suspensión, portabilidad y retiro de la autorización en [correo de privacidad]. Retirarla no borra obligaciones pendientes. Puede reclamar ante la Superintendencia de Protección de Datos Personales.`],
@@ -1011,7 +1011,7 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
   const box=t=>'<div class="legalBox">'+esc(t)+'</div>';
   window.showLegal=k=>{modal(LEGAL[k][0],box(legalText(read(),k)));document.querySelector('.clientModal:last-child').style.zIndex=60};
   function requestConsent(s,p){applyProfiles(s);const free=shopList.find(x=>x.name===p.shop)?.plan==='Gratuito';
-    return '<div class="full">'+box(legalText(s,'request',p.shop,p.name))+'<label class="check"><input type="checkbox" required> Autorizo a '+esc(p.shop)+' a usar estos datos para verificar identidad y referencias, evaluar la compra y gestionar el pago.</label>'+(free?'':'<label class="check"><input type="checkbox" name="pass"> Autorizo a Directo a mostrar mi categoría actual (Oro, Plata, Bronce o Rojo) a este establecimiento durante 30 días (opcional).</label>')+'<label class="check"><input type="checkbox" data-refs required> Informé a mis referencias personales y cuento con su aceptación.</label></div>'}
+    return '<div class="full">'+(free?'':'<p class="workNotice">Si estás vinculado, este comercio puede ver tu categoría.</p>')+box(legalText(s,'request',p.shop,p.name))+'<label class="check"><input type="checkbox" required> Autorizo a '+esc(p.shop)+' a usar estos datos para verificar identidad y referencias, evaluar la compra y gestionar el pago.</label>'+'<label class="check"><input type="checkbox" data-refs required> Informé a mis referencias personales y cuento con su aceptación.</label></div>'}
   function legalAdmin(){const s=read();return panel('Textos legales','Actualiza los documentos. Las palabras entre llaves, como {nombre_comercial} o {ruc}, se llenan solas.','<form data-legalform>'+Object.entries(LEGAL).map(([k,[t,d]])=>'<label class="legalEdit">'+t+'<textarea name="'+k+'" rows="9">'+esc(s.legal?.[k]??d)+'</textarea></label>').join('')+'<div class="workActions"><button class="btn primary">Guardar textos</button><button type="button" class="btn soft" data-legalreset>Restaurar originales</button></div></form>')}
   const showAdmin=()=>{document.getElementById('dashContent').innerHTML=legalAdmin()};
   document.addEventListener('submit',e=>{
@@ -1055,8 +1055,7 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
     if(boss&&name==='Estatus comercial')return panel('Estatus comercial','Busca por nombre o cédula.','<label class="clientSearch">Cliente<input data-adminfind placeholder="Nombre o cédula"></label><div id="adminFound"></div>');
     if(boss&&name==='Asistente cobranza')return shops('Cobranzas recibidas',x=>'<div class="row"><span>'+esc(CLIENT)+' · '+money(balance(x.c))+'</span>'+AIDES.map(a=>btnCob('assign',x.r.credit,x.r.aide?'Asignado a '+a:'Asignar a '+a,x.r.aide)).join('')+'</div>')+reports();
     if(!aide)return null;
-    if(name==='Clientes de establecimientos asignados')return shops('Clientes de establecimientos asignados',x=>'<div class="row"><b>'+esc(CLIENT)+'</b><span>Cédula '+esc(s.profile.id)+' · '+esc(s.profile.phone)+' · '+esc(s.profile.address)+'</span></div>'+plan(x.c));
-    if(name==='Gestiones')return shops('Gestiones del mes',x=>'<h3>'+esc(CLIENT)+' · '+esc(s.profile.phone)+'</h3>'+callList(x.r)+'<form class="agentForm" data-call="'+esc(x.r.credit)+'"><label>Respuesta<select name="answer"><option>Contestó</option><option>No contestó</option><option>Prometió pago</option></select></label>'+field('Observación','note','text','','required')+'<div class="full"><button class="btn primary">Registrar llamada</button></div></form>');
+    if(name==='Clientes de establecimientos asignados')return shops('Clientes de establecimientos asignados',x=>{const tel=String(s.profile.phone||'').replace(/\D/g,'').replace(/^0/,'593');return '<div class="row"><b>'+esc(CLIENT)+'</b><span>Cédula '+esc(s.profile.id)+' · '+esc(s.profile.address)+'</span></div><div class="row"><span>Teléfono '+esc(s.profile.phone)+'</span><a class="btn sent" target="_blank" rel="noopener" href="https://wa.me/'+tel+'">WhatsApp</a></div>'+plan(x.c)+'<form class="agentForm" data-call="'+esc(x.r.credit)+'"><label>Resultado<select name="answer"><option>Contestó</option><option>No contestó</option><option>Prometió pago</option></select></label>'+field('Observación de la gestión','note','text','','required')+'<div class="full"><button class="btn primary">Guardar gestión</button></div></form><h3>Gestiones guardadas</h3>'+callList(x.r)});
     if(name==='Reporte de actividad')return reports();
     return null;
   }
@@ -1066,7 +1065,7 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
     if(a==='assign')s.collections.find(r=>r.credit===id).aide=AIDES[0];else(s.reports=s.reports||{})[id+m]=day();
     save(s);navigate(document.querySelector('#sideItems button.active').textContent);
   });
-  document.addEventListener('submit',e=>{const f=e.target;if(!f.dataset.call)return;e.preventDefault();const s=read(),r=s.collections.find(r=>r.credit===f.dataset.call),d=Object.fromEntries(new FormData(f));(r.calls=r.calls||[]).push({...d,date:day(),time:new Date().toTimeString().slice(0,5)});save(s);navigate('Gestiones')});
+  document.addEventListener('submit',e=>{const f=e.target;if(!f.dataset.call)return;e.preventDefault();const s=read(),r=s.collections.find(r=>r.credit===f.dataset.call),d=Object.fromEntries(new FormData(f));(r.calls=r.calls||[]).push({...d,date:day(),time:new Date().toTimeString().slice(0,5)});save(s);navigate('Clientes de establecimientos asignados');showToast('Gestión guardada')});
   document.addEventListener('change',e=>{if(e.target.matches('[data-cobmonth]')){cobMonth=e.target.value;navigate(document.querySelector('#sideItems button.active').textContent)}});
   document.addEventListener('click',e=>{
     const t=e.target.closest('[data-take],[data-void],[data-fix]');if(!t)return;const s=read();

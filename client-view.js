@@ -160,7 +160,7 @@
     '<label class="clientSearch">Buscar establecimiento<input id="directorySearch" placeholder="Nombre o ciudad"></label><div class="clientCards">'+shopList.map(p=>
       '<article class="clientCredit" data-shop-text="'+esc((p.name+' '+p.city).toLowerCase())+'"><span class="clientKicker">'+esc(p.city)+'</span><h3>'+esc(p.name)+'</h3><p>'+esc(p.address)+'</p>'+
       (linked(s,p.name)?pill('Vinculado'):s.links.some(l=>l.shop===p.name&&l.status==='Pendiente')?pill('Solicitud pendiente','goldpill'):pill('Afiliado a la red'))+
-      '<div class="clientActions">'+btn('Ver información','shop',p.name)+(s.links.some(l=>l.shop===p.name&&['Pendiente','Vinculado'].includes(l.status))?'':btn('Solicitar vinculación','requestLink',p.name,'primary'))+'</div></article>').join('')+'</div>');}
+      '<div class="clientActions">'+btn('Ver información','shop',p.name)+(s.links.some(l=>l.shop===p.name&&['Pendiente','Vinculado'].includes(l.status))?'':btn('Solicitar vinculación','requestLink',p.name,'primary'))+'</div>'+(p.plan==='Gratuito'?'':'<small>Al vincularte, este comercio podrá ver tu categoría.</small>')+'</article>').join('')+'</div>');}
   const inviteText='Te invito a conocer Directo Ecuador. Afíliate gratis para descubrir comercios y ofertas, enviar propuestas de compra y consultar tus cuotas y pagos desde tu perfil.';
   function inviteView(){
     const link=location.protocol==='https:'||location.protocol==='http:'?location.origin+location.pathname:'';
@@ -266,12 +266,10 @@
   function statusSearchShop(s){return panel('Estatus comercial','Busca por nombre o cédula a clientes vinculados. Para afiliados sin vinculación escribe el nombre completo o la cédula completa.','<label class="clientSearch">Buscar cliente<input id="nvSearch" placeholder="Nombre o cédula"></label><div id="nvResult"></div>')}
   function findClient(s,q){
     const l=linked(s,merchantShop),name=CLIENT.toLowerCase(),id=String(s.profile.id);
-    if(!(l?q.length>=3&&(name.includes(q)||id.includes(q)):q===name||q===id))return q.length<3?'':'<p>Sin resultados.</p>';
-    if(!l)return '<div class="row"><b>'+esc(CLIENT)+'</b>'+pill('Cliente afiliado a la red')+'</div>';
-    const head='<div class="row"><b>'+esc(CLIENT)+'</b><span>Cédula '+esc(id)+'</span></div>'+pill('Vinculado');
-    if(!isPaid())return head;
-    if(passValid(s,merchantShop)&&status(s).name)return head+badge(s)+'<p>Pase vigente hasta '+date(s.passes[merchantShop])+'</p>';
-    return head+'<p><b>Sin pase adjunto</b></p>'+(s.passAsk?.[merchantShop]?pill('Pase solicitado'):'<p>Se comparte cuando el cliente envía una solicitud de compra.</p>');
+    if(q.length<3)return '';
+    if(!(l?name.includes(q)||id.includes(q):q===name||q===id))return '<p>Sin resultados: no se encontró en la red con ese dato. Si no está vinculado, escribe el nombre o la cédula completa.</p>';
+    const head='<div class="row"><b>'+esc(CLIENT)+'</b>'+pill('Pertenece a la red')+'</div>'+(l?'<div class="row"><span>Cédula '+esc(id)+'</span>'+pill('Vinculado')+'</div>':'');
+    return head+(l&&isPaid()?badge(s):'');
   }
   function passControl(s,shop){
     if(shopList.find(p=>p.name===shop)?.plan==='Gratuito')return '';
@@ -373,7 +371,8 @@
     if(name==='Reporte de cobranza'){
       if(info.plan!=='Empresarial')return panel('Reporte de cobranza','Disponible solo para el plan Empresarial.','');
       const sent=(s.collections||[]).filter(r=>r.shop===shop);
-      return panel('Enviar clientes a cobranza','Marca las deudas que quieres que gestionemos.',open.length?'<form data-shopform="collect">'+open.map(c=>'<label class="row"><span><input type="checkbox" name="credit" value="'+esc(c.id)+'"'+(sent.some(r=>r.credit===String(c.id))?' checked disabled':'')+'> '+(sent.some(r=>r.credit===String(c.id))?'(Ya enviado) ':'')+esc(CLIENT)+' · '+esc(c.product)+'</span><b>'+money(balance(c))+'</b>'+pill(installments(c).some(q=>q.label==='Vencida')?'Vencida':'Por cobrar')+'</label>').join('')+'<div class="workActions"><button class="btn primary">Enviar a administración</button></div></form>':'<p>No hay saldos pendientes.</p>')+
+      const pend=open.filter(c=>!sent.some(r=>r.credit===String(c.id)));
+      return panel('Enviar clientes a cobranza','Marca las deudas que quieres que gestionemos.',(pend.length?'<form data-shopform="collect">'+pend.map(c=>'<label class="row"><span><input type="checkbox" name="credit" value="'+esc(c.id)+'"> '+esc(CLIENT)+' · '+esc(c.product)+'</span><b>'+money(balance(c))+'</b>'+pill(installments(c).some(q=>q.due<day()&&q.paid<q.amount)?'Vencida':'Por cobrar')+'</label>').join('')+'<div class="workActions"><button class="btn primary">Enviar a administración</button></div></form>':'')+open.filter(c=>!pend.includes(c)).map(c=>'<div class="row"><span>'+esc(CLIENT)+' · '+esc(c.product)+' · '+money(balance(c))+'</span><span class="est ok">✓ Ya está enviado</span></div>').join('')+(open.length?'':'<p>No hay saldos pendientes.</p>'))+
         panel('Seguimiento de cobranza','Lo que reporte el asistente asignado.',sent.map(r=>'<div class="row"><span>Enviado el '+date(r.date)+'</span>'+pill(r.aide?'Asignado a '+r.aide:'Pendiente de asignar','goldpill')+'</div>'+callList(r)).join(''));
     }
     if(name==='Plan, recibos y perfil'){
@@ -416,7 +415,7 @@ Directo es responsable de los datos de registro, el historial en la plataforma y
 Datos: nombres, cédula, nacionalidad, ciudad, teléfono, correo, WhatsApp; al comprar: domicilio, GPS (opcional) y referencias; solicitudes, cotizaciones, cuotas, pagos, atrasos y categoría (Oro, Plata, Bronce o Rojo).
 Fines: crear la cuenta, tramitar solicitudes, estados de cuenta, calcular la categoría y gestionar cobros.
 La categoría se calcula según los pagos registrados. Puede pedir explicación, corrección y revisión por una persona. No aprueba ni niega una compra por sí sola.
-Se comparte con el establecimiento al que envía su solicitud y con quien gestione su cobranza. No se muestran deudas ni compras con otros comercios.
+La categoría la ven los establecimientos con plan pagado a los que usted se vincule. Sus datos se comparten con el establecimiento al que envía su solicitud y con quien gestione su cobranza. No se muestran deudas ni compras con otros comercios.
 Referencias: el cliente declara que las informó y aceptaron. No se les cobrarán sus deudas.
 Conservación: [definir plazos]. El cumplimiento de pagos se conserva solo el tiempo que permita la ley.
 Derechos: acceso, rectificación, eliminación, oposición, suspensión, portabilidad y retiro de la autorización en [correo de privacidad]. Retirarla no borra obligaciones pendientes. Puede reclamar ante la Superintendencia de Protección de Datos Personales.`],
@@ -440,7 +439,7 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
   const box=t=>'<div class="legalBox">'+esc(t)+'</div>';
   window.showLegal=k=>{modal(LEGAL[k][0],box(legalText(read(),k)));document.querySelector('.clientModal:last-child').style.zIndex=60};
   function requestConsent(s,p){applyProfiles(s);const free=shopList.find(x=>x.name===p.shop)?.plan==='Gratuito';
-    return '<div class="full">'+box(legalText(s,'request',p.shop,p.name))+'<label class="check"><input type="checkbox" required> Autorizo a '+esc(p.shop)+' a usar estos datos para verificar identidad y referencias, evaluar la compra y gestionar el pago.</label>'+(free?'':'<label class="check"><input type="checkbox" name="pass"> Autorizo a Directo a mostrar mi categoría actual (Oro, Plata, Bronce o Rojo) a este establecimiento durante 30 días (opcional).</label>')+'<label class="check"><input type="checkbox" data-refs required> Informé a mis referencias personales y cuento con su aceptación.</label></div>'}
+    return '<div class="full">'+(free?'':'<p class="workNotice">Si estás vinculado, este comercio puede ver tu categoría.</p>')+box(legalText(s,'request',p.shop,p.name))+'<label class="check"><input type="checkbox" required> Autorizo a '+esc(p.shop)+' a usar estos datos para verificar identidad y referencias, evaluar la compra y gestionar el pago.</label>'+'<label class="check"><input type="checkbox" data-refs required> Informé a mis referencias personales y cuento con su aceptación.</label></div>'}
   function legalAdmin(){const s=read();return panel('Textos legales','Actualiza los documentos. Las palabras entre llaves, como {nombre_comercial} o {ruc}, se llenan solas.','<form data-legalform>'+Object.entries(LEGAL).map(([k,[t,d]])=>'<label class="legalEdit">'+t+'<textarea name="'+k+'" rows="9">'+esc(s.legal?.[k]??d)+'</textarea></label>').join('')+'<div class="workActions"><button class="btn primary">Guardar textos</button><button type="button" class="btn soft" data-legalreset>Restaurar originales</button></div></form>')}
   const showAdmin=()=>{document.getElementById('dashContent').innerHTML=legalAdmin()};
   document.addEventListener('submit',e=>{
@@ -484,8 +483,7 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
     if(boss&&name==='Estatus comercial')return panel('Estatus comercial','Busca por nombre o cédula.','<label class="clientSearch">Cliente<input data-adminfind placeholder="Nombre o cédula"></label><div id="adminFound"></div>');
     if(boss&&name==='Asistente cobranza')return shops('Cobranzas recibidas',x=>'<div class="row"><span>'+esc(CLIENT)+' · '+money(balance(x.c))+'</span>'+AIDES.map(a=>btnCob('assign',x.r.credit,x.r.aide?'Asignado a '+a:'Asignar a '+a,x.r.aide)).join('')+'</div>')+reports();
     if(!aide)return null;
-    if(name==='Clientes de establecimientos asignados')return shops('Clientes de establecimientos asignados',x=>'<div class="row"><b>'+esc(CLIENT)+'</b><span>Cédula '+esc(s.profile.id)+' · '+esc(s.profile.phone)+' · '+esc(s.profile.address)+'</span></div>'+plan(x.c));
-    if(name==='Gestiones')return shops('Gestiones del mes',x=>'<h3>'+esc(CLIENT)+' · '+esc(s.profile.phone)+'</h3>'+callList(x.r)+'<form class="agentForm" data-call="'+esc(x.r.credit)+'"><label>Respuesta<select name="answer"><option>Contestó</option><option>No contestó</option><option>Prometió pago</option></select></label>'+field('Observación','note','text','','required')+'<div class="full"><button class="btn primary">Registrar llamada</button></div></form>');
+    if(name==='Clientes de establecimientos asignados')return shops('Clientes de establecimientos asignados',x=>{const tel=String(s.profile.phone||'').replace(/\D/g,'').replace(/^0/,'593');return '<div class="row"><b>'+esc(CLIENT)+'</b><span>Cédula '+esc(s.profile.id)+' · '+esc(s.profile.address)+'</span></div><div class="row"><span>Teléfono '+esc(s.profile.phone)+'</span><a class="btn sent" target="_blank" rel="noopener" href="https://wa.me/'+tel+'">WhatsApp</a></div>'+plan(x.c)+'<form class="agentForm" data-call="'+esc(x.r.credit)+'"><label>Resultado<select name="answer"><option>Contestó</option><option>No contestó</option><option>Prometió pago</option></select></label>'+field('Observación de la gestión','note','text','','required')+'<div class="full"><button class="btn primary">Guardar gestión</button></div></form><h3>Gestiones guardadas</h3>'+callList(x.r)});
     if(name==='Reporte de actividad')return reports();
     return null;
   }
@@ -495,7 +493,7 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
     if(a==='assign')s.collections.find(r=>r.credit===id).aide=AIDES[0];else(s.reports=s.reports||{})[id+m]=day();
     save(s);navigate(document.querySelector('#sideItems button.active').textContent);
   });
-  document.addEventListener('submit',e=>{const f=e.target;if(!f.dataset.call)return;e.preventDefault();const s=read(),r=s.collections.find(r=>r.credit===f.dataset.call),d=Object.fromEntries(new FormData(f));(r.calls=r.calls||[]).push({...d,date:day(),time:new Date().toTimeString().slice(0,5)});save(s);navigate('Gestiones')});
+  document.addEventListener('submit',e=>{const f=e.target;if(!f.dataset.call)return;e.preventDefault();const s=read(),r=s.collections.find(r=>r.credit===f.dataset.call),d=Object.fromEntries(new FormData(f));(r.calls=r.calls||[]).push({...d,date:day(),time:new Date().toTimeString().slice(0,5)});save(s);navigate('Clientes de establecimientos asignados');showToast('Gestión guardada')});
   document.addEventListener('change',e=>{if(e.target.matches('[data-cobmonth]')){cobMonth=e.target.value;navigate(document.querySelector('#sideItems button.active').textContent)}});
   document.addEventListener('click',e=>{
     const t=e.target.closest('[data-take],[data-void],[data-fix]');if(!t)return;const s=read();
