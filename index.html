@@ -142,6 +142,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 html.dark{filter:invert(.92) hue-rotate(180deg);background:#fff}
 html.dark img{filter:invert(1) hue-rotate(180deg)}
 #themeBtn{position:fixed;right:12px;bottom:12px;z-index:9999;border:1px solid #888;border-radius:99px;background:#fff;color:#111;padding:10px 14px;cursor:pointer}
+.mainDash h3{background:#171923;color:#fff;padding:10px 12px;border-radius:8px}.xbox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}.xbox>label{display:block;margin:8px 0}.btn.xok{background:#13856d;color:#fff}
 
 </style><script>
 (() => {
@@ -151,7 +152,7 @@ html.dark img{filter:invert(1) hue-rotate(180deg)}
   const previousDate=()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-15'};
   const seed=()=>({
     prospects:[
-      {id:1,name:'Comercial Nuevo Hogar',identity:'0991234567001',address:'Av. Central, Durán',phone:'099 123 4567',contact:'Ana Ruiz',web:'',email:'ventas@ejemplo.demo',social:'',gps:'-2.1700, -79.8300',plan:'Emprendedor',agent:AGENT,date:date(-10),until:date(35),status:'En decisión'},
+      {id:1,name:'Comercial Nuevo Hogar',identity:'0991234567001',address:'Av. Central, Durán',phone:'099 123 4567',contact:'Ana Ruiz',note:'Pidió revisar los beneficios antes de decidir (ejemplo).',web:'',email:'ventas@ejemplo.demo',social:'',gps:'-2.1700, -79.8300',plan:'Emprendedor',agent:AGENT,date:date(-10),until:date(35),status:'En decisión'},
       {id:2,name:'Óptica del Parque',identity:'0992345678001',address:'Calle del Parque, Guayaquil',phone:'098 234 5678',contact:'Luis Vera',web:'',email:'',social:'',gps:'-2.1800, -79.8800',plan:'Empresarial',agent:AGENT,date:date(-4),until:date(41),status:'En decisión'},
       {id:3,name:'Ferretería Central',identity:'0993456789001',address:'Durán',phone:'099 345 6789',contact:'Elena Paz',web:'',email:'',social:'',gps:'-2.1600, -79.8200',plan:'Emprendedor',agent:'Andrea Villacís',date:date(-7),until:date(38),status:'En decisión'}],
     sales:[
@@ -233,8 +234,8 @@ html.dark img{filter:invert(1) hue-rotate(180deg)}
     return table(['Establecimiento','Registro','Protección','Estado','Acciones'],rows);
   }
   function capture(){
-    return panel('Reclutamiento de cliente','Registra un establecimiento prospecto. La protección comercial dura 45 días.',
-      '<form class="agentForm" data-work-form="capture">'+
+    return panel('Captación de establecimiento','Registra un establecimiento prospecto. La protección comercial dura 45 días.',
+      '<form class="agentForm" data-work-form="capture">'+'<label class="full">Observación de la gestión<textarea name="note" rows="3" required></textarea></label>'+
       field('Nombre del establecimiento','name','text',true)+field('RUC o cédula','identity','text',true)+
       field('Dirección','address','text',true)+field('Teléfono','phone','tel',true)+
       field('Persona de contacto','contact','text',true)+
@@ -313,16 +314,13 @@ html.dark img{filter:invert(1) hue-rotate(180deg)}
   function groupBox(s){const m=month(),g=s.groupGoals?.[m]||{count:30,amount:3600},l=s.sales.filter(x=>TEAM.includes(x.agent)&&x.status==='Pago confirmado'&&x.plan!=='Gratuito'&&x.date.slice(0,7)===m),total=l.reduce((n,x)=>n+Number(s.plans[x.plan]||0),0),p=Math.round(l.length*100/g.count);
     return '<section class="goalPanel"><div class="goalHeading"><span class="workEyebrow">Presupuesto mensual del grupo</span><h2>Mi cumplimiento</h2><p>Periodo '+m+' · Planes pagados</p></div><div class="goalBody"><div class="goalRing" style="--progress:'+Math.min(100,p)+'%"><div><b>'+p+'%</b><small>cumplido</small></div></div><div class="goalText"><b>'+l.length+' de '+g.count+' clientes</b><span>'+Math.max(0,g.count-l.length)+' para alcanzar la meta</span></div><div class="goalAmount">Monto de planes <b>$'+total.toFixed(2)+'</b> de $'+Number(g.amount).toFixed(2)+'</div></div></section>'}
   document.addEventListener('submit',e=>{if(!e.target.matches('[data-group]'))return;e.preventDefault();const s=read(),d=Object.fromEntries(new FormData(e.target));(s.groupGoals=s.groupGoals||{})[month()]={count:Math.max(1,Number(d.count)),amount:Number(d.amount)};save(s);showToast('Presupuesto de grupo guardado')});
-  function gestiones(p){
-    return '<h4>Gestiones realizadas</h4>'+((p.log||[]).map(g=>'<div class="row"><div><b>'+dateText(g.date)+' · '+esc(g.time)+' — '+esc(g.decision)+'</b><small>Plan de interés: '+esc(g.plan)+'</small><small>'+esc(g.note)+'</small></div></div>').join('')||'<p>Sin gestiones registradas.</p>')+
-      '<form class="agentForm" data-gestion="'+p.id+'"><label>Fecha<input type="date" name="date" required></label><label>Hora<input type="time" name="time" required></label><label>Decisión<select name="decision"><option>En decisión</option><option>Posible compra</option><option>Volver a visitar</option><option>No interesado</option></select></label><label>Plan de interés<select name="plan">'+['Por definir','Gratuito','Emprendedor','Empresarial'].map(x=>'<option'+(x===p.plan?' selected':'')+'>'+x+'</option>').join('')+'</select></label><label class="full">Observación<textarea name="note" rows="3" required></textarea></label><div class="full"><button class="btn primary">Guardar gestión</button></div></form>';
-  }
-  document.addEventListener('submit',e=>{const f=e.target;if(!f.dataset.gestion)return;e.preventDefault();const s=read(),p=s.prospects.find(x=>String(x.id)===f.dataset.gestion),g=Object.fromEntries(new FormData(f));(p.log=p.log||[]).push(g);p.status=g.decision;save(s);sup.open=p.id;render('Equipo de agentes');showToast('Gestión guardada')});
+  function gestiones(p){return [['Observación',p.note||'Sin observación registrada'],['Plan de interés',p.plan],['Decisión',p.status]].map(([k,v])=>'<div class="row"><b>'+k+'</b><span>'+esc(v||'—')+'</span></div>').join('')}
+  try{if(!localStorage.getItem(KEY))localStorage.setItem(KEY,JSON.stringify(read()))}catch(e){}
   function render(name){
     const s=read(),r=role(),c=document.getElementById('dashContent');
     if(r==='Vendedor'){
-      if(name==='Resumen')c.innerHTML=panel('Establecimientos captados','Seguimiento de captaciones vigentes y anteriores.',registered(s)+button('Reclutar cliente','recruit','','primary'));
-      else if(name==='Reclutamiento de cliente')c.innerHTML=capture()+panel('Establecimientos captados','Cada registro conserva su fecha de protección.',registered(s));
+      if(name==='Resumen')c.innerHTML=panel('Establecimientos captados','Seguimiento de captaciones vigentes y anteriores.',registered(s)+button('Captar establecimiento','recruit','','primary'));
+      else if(name==='Captación de establecimiento')c.innerHTML=capture()+panel('Establecimientos captados','Cada registro conserva su fecha de protección.',registered(s));
       else if(name==='Estado de establecimiento')c.innerHTML=statusSearch();
       else if(name==='Ventas realizadas')c.innerHTML=monthlySales(s);
       else if(name==='Mis liquidaciones')c.innerHTML=liquidation(s);
@@ -342,7 +340,7 @@ html.dark img{filter:invert(1) hue-rotate(180deg)}
       else if(name==='Presupuestos de agentes')c.innerHTML=goals(s);
       else if(name==='Captaciones'||name==='Captaciones agentes')c.innerHTML=panel('Captaciones de '+(sup.month||month()),'Quién captó cada establecimiento y su plazo.','<label class="monthPick">Mes<input type="month" data-supmonth value="'+(sup.month||month())+'"></label>'+table(['Establecimiento','Captado por','Registro','Plazo','Estado'],s.prospects.filter(p=>p.date.slice(0,7)===(sup.month||month())).map(p=>[esc(p.name),esc(p.agent),dateText(p.date),active(p)?remaining(p.until)+' días':'Liberado',esc(p.status)])))+capture();
       else if(name==='Historial de ventas'||name==='Presupuestos y comisiones')c.innerHTML=panel('Ventas de agentes','Ventas compartidas con supervisión y administración.',
-        saleTable(s.sales,true)+s.sales.filter(x=>x.status==='Por confirmar').map(x=>'<div class="row"><b>'+esc(x.name)+'</b>'+button('Confirmar pago','confirmSale',x.id,'primary')+'</div>').join(''))+goals(s);
+        saleTable(s.sales,true)+s.sales.filter(x=>x.status==='Por confirmar').map(x=>'<div class="row"><b>'+esc(x.name)+'</b>'+button('Confirmar pago','confirmSale',x.id,'primary')+'</div>').join(''));
       else return false;
     }else if(r==='Supervisor'){
       const m=sup.month||month(),goal=(s.goals[month()]||{count:10}).count,sold=(n,mm)=>s.sales.filter(x=>(!n||x.agent===n)&&TEAM.includes(x.agent)&&x.status==='Pago confirmado'&&x.plan!=='Gratuito'&&x.date.slice(0,7)===mm),mine=s.prospects.filter(p=>p.agent===who()),
@@ -369,7 +367,7 @@ html.dark img{filter:invert(1) hue-rotate(180deg)}
   }
   const originalRender=renderDash,originalSelect=selectMenu;
   renderDash=function(a){
-    if(a.name==='Vendedor')a.menu=['Resumen','Reclutamiento de cliente','Estado de establecimiento','Ventas realizadas','Mis liquidaciones','Anticipo','Actualizar clave'];
+    if(a.name==='Vendedor')a.menu=['Resumen','Captación de establecimiento','Estado de establecimiento','Ventas realizadas','Mis liquidaciones','Anticipo','Actualizar clave'];
     if(a.name==='Administrador general')a.menu=['Resumen','Establecimientos','Acuerdos de venta','Reclamos y llamados','Captaciones agentes','Historial de ventas','Personal y roles','Presupuestos de agentes','Liquidación de agentes','Política de anticipos','Planes y precios','Portal público','Bitácora subadministrador'];
     if(a.name==='Subadministrador')a.menu=['Resumen','Establecimientos y recibos','Acuerdos de venta','Captaciones','Asistente cobranza','Clientes y Score','Reclamos y llamados','Historial de ventas','Personal y presupuestos','Presupuestos de agentes','Liquidación de agentes','Roles de pago y anticipos','Bitácora'];
     if(a.name==='Supervisor')a.menu=['Resumen','Equipo de agentes','Estado de establecimiento','Metas','Mis liquidaciones','Anticipo','Actualizar clave'];
@@ -418,7 +416,7 @@ html.dark img{filter:invert(1) hue-rotate(180deg)}
     const b=e.target.closest('[data-work-action]');if(!b)return;
     const action=b.dataset.workAction,id=b.dataset.id,s=read();
     if(action==='close'){b.closest('.agentModal')?.remove();return}
-    if(action==='recruit'){navigate('Reclutamiento de cliente');return}
+    if(action==='recruit'){navigate('Captación de establecimiento');return}
     if(action==='previousMonth'){
       const d=new Date(selected.month+'-15T12:00:00');d.setMonth(d.getMonth()-1);
       selected.month=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
@@ -445,7 +443,7 @@ html.dark img{filter:invert(1) hue-rotate(180deg)}
     if(action==='sendAffiliate'){
       const p=s.prospects.find(x=>String(x.id)===id);if(!p||!active(p))return;
       p.status='Afiliación solicitada';s.sales.push({id:uid(),name:p.name,identity:p.identity,plan:p.plan,agent:p.agent,date:date(),status:p.plan==='Gratuito'?'Plan gratuito':'Por confirmar',commission:null});
-      save(s);b.closest('.agentModal')?.remove();navigate('Reclutamiento de cliente');showToast('Afiliación enviada a administración');return;
+      save(s);b.closest('.agentModal')?.remove();navigate('Captación de establecimiento');showToast('Afiliación enviada a administración');return;
     }
     if(action==='confirmSale'){
       const x=s.sales.find(y=>String(y.id)===id);if(!x)return;
@@ -470,7 +468,7 @@ html.dark img{filter:invert(1) hue-rotate(180deg)}
       const p=s.prospects.find(x=>norm(x.identity||x.ruc)===id&&active(x));
       if(p){showToast('Captación vigente · '+remaining(p.until)+' días restantes.');return}
       s.prospects.unshift({...d,id:uid(),agent:who(),date:date(),until:date(45),status:'En decisión'});
-      save(s);navigate(role()==='Supervisor'?'Estado de establecimiento':admin()?(role()==='Subadministrador'?'Captaciones':'Captaciones agentes'):'Reclutamiento de cliente');showToast('Establecimiento registrado');return;
+      save(s);navigate(role()==='Supervisor'?'Estado de establecimiento':admin()?(role()==='Subadministrador'?'Captaciones':'Captaciones agentes'):'Captación de establecimiento');showToast('Establecimiento registrado');return;
     }
     if(kind==='advance'){
       const count=s.advances.filter(a=>a.agent===who()&&a.date.slice(0,7)===month()).length;
@@ -1138,7 +1136,6 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
     if(a.name==='Cliente')a.menu=['Mis compras actuales activas','Cotizaciones enviadas','Buscador de artículos y ofertas','Directorio de establecimientos','Estatus comercial y reclamos','Invitar a otro cliente','Mi perfil, usuario y contraseña'];
     if(a.name==='Establecimiento')a.menu=['Resumen','Vinculaciones','Solicitudes de clientes','Cartera y cobros','Estatus Comercial','Nueva venta','Clientes y cupos','Vitrina y catálogo','Reporte de cobranza','Plan, recibos y perfil'];
     prevRender(a);
-    if(a.name==='Administrador general')document.getElementById('sideItems').insertAdjacentHTML('beforeend','<button type="button" onclick="selectMenu(this,\'Textos legales\')">Textos legales</button>');
     document.getElementById('dashboard').classList.toggle('buyerView',a.name==='Cliente');
     if(a.name==='Cliente'){
       document.querySelector('.workProfile')?.insertAdjacentHTML('beforeend','<div class="profileStatus">'+badge(read())+'</div>');
@@ -1373,6 +1370,56 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
     showToast('Registro guardado en la demostración');
   });
   window.addEventListener('storage',e=>{if(e.key===KEY&&activeAccount)renderDash(activeAccount)});
+})();
+
+(()=>{
+const $=s=>document.querySelector(s),E=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const main=()=>get('directo-roles-demo-v2',{sales:[],advances:[]}),db=()=>get('directoAdmin',{f:{},staff:[],roles:[],log:[]});
+const put=d=>localStorage.setItem('directoAdmin',JSON.stringify(d));
+const now=()=>new Date().toLocaleDateString('sv').slice(0,7),ui={m:now()};
+const staff=()=>[['Jorge Salgado','Agente de venta'],['Andrea Villacís','Agente de venta'],['Pedro Cedeño','Agente de venta'],['Ricardo Morales','Supervisor'],...db().staff.map(x=>[x.nombre,x.rol])];
+const box=(t,h)=>'<section class="workPanel xbox"><h3>'+t+'</h3>'+h+'</section>';
+const inp=(n,l,v='',t='text',x='required')=>'<label>'+l+(t==='area'?'<textarea name="'+n+'" rows="3">'+E(v)+'</textarea>':'<input name="'+n+'" type="'+t+'" value="'+E(v)+'" '+x+'>')+'</label>';
+const sel=(k,l,o)=>'<label>'+l+'<select data-x="'+k+'"><option value="">Selecciona…</option>'+o.map(n=>'<option'+(ui[k]===n?' selected':'')+'>'+E(n)+'</option>').join('')+'</select></label>';
+const mon=()=>'<label>Mes<input type="month" data-x="m" value="'+ui.m+'"></label>';
+const form=(id,h,btn='Guardar',ok)=>'<form class="agentForm" data-xf="'+id+'">'+h+'<div class="full"><button class="btn '+(ok?'xok':'primary')+'">'+(ok?'✓ Guardado · actualizar':btn)+'</button></div></form>';
+const sold=n=>main().sales.filter(x=>x.agent===n&&x.date.slice(0,7)===ui.m&&x.status==='Pago confirmado'&&x.plan!=='Gratuito');
+const row=(a,b)=>'<div class="row"><b>'+E(a)+'</b><span>'+E(b)+'</span></div>';
+const fixed=(id,title,fields)=>{const v=db().f[id]||{};return box(title,form(id,fields.map(([n,l,t])=>inp(n,l,v[n],t||'text','')).join(''),'Guardar',db().f[id]))};
+const views={
+'Establecimientos':()=>box('Establecimientos afiliados',main().sales.filter(x=>x.status==='Pago confirmado').map(x=>{const n=new Date(x.date+'T12:00');n.setMonth(n.getMonth()+1);return '<details><summary class="row"><b>'+E(x.name)+'</b><span>'+E(x.plan)+'</span></summary>'+row('RUC',x.identity||'—')+row('Último pago',x.date)+row('Próximo pago',x.plan==='Gratuito'?'No aplica':n.toLocaleDateString('es-EC'))+row('Valor a pagar',x.plan==='Gratuito'?'$0':db().f['plan|'+x.plan]?.precio?'$'+db().f['plan|'+x.plan].precio:'Define el precio en Planes y precios')+'</details>'}).join('')),
+'Historial de ventas':()=>box('Ventas por colaborador',sel('who','Colaborador',staff().map(x=>x[0]))+mon()+(ui.who?sold(ui.who).map(x=>row(x.name,x.plan+' · '+x.date)).join('')||'<p>Sin ventas en este mes.</p>':'')),
+'Personal y presupuestos':()=>['Presupuesto de agente colaborador','Presupuesto de grupo'].map((t,i)=>{const k=i?'sup':'ag',n=ui[k],id='meta|'+k+'|'+n+'|'+ui.m,v=db().f[id];return box(t,sel(k,i?'Supervisor':'Colaborador',staff().filter(x=>!i||x[1]==='Supervisor').map(x=>x[0]))+mon()+(n?form(id,inp('count','Clientes objetivo',v?.count,'number')+inp('amount','Monto objetivo ($)',v?.amount,'number'),'Guardar presupuesto',v):''))}).join(''),
+'Personal y roles':()=>box('Nuevo personal o rol',form('staff',inp('nombre','Nombres y apellidos')+inp('cedula','Número de cédula')+inp('direccion','Dirección de domicilio')+inp('ciudad','Ciudad')+inp('telefono','Teléfono','','tel')+inp('codigo','Código')+'<label>Rol<select name="rol">'+['Supervisor','Agente de venta','Asistente de cobranza',...(activeAccount.name==='Administrador general'?['Subadministrador']:[])].map(r=>'<option>'+r+'</option>').join('')+'</select></label>'+inp('usuario','Usuario (correo)','','email')+inp('clave','Contraseña (demo: no se guarda)','','password'),'Crear'))+box('Personal registrado',db().staff.map(x=>row(x.nombre+' · '+x.codigo,x.rol+' · '+x.usuario)).join('')||'<p>Sin registros nuevos.</p>'),
+'Liquidación de agentes':()=>{const l=ui.liq?sold(ui.liq):[],adv=main().advances.filter(a=>a.agent===ui.liq&&a.status==='Aprobado'&&a.date.slice(0,7)===ui.m).reduce((t,a)=>t+ +a.amount,0),done=db().roles.some(r=>r.n===ui.liq&&r.m===ui.m);return box('Liquidación de agentes',sel('liq','Agente a liquidar',staff().map(x=>x[0]))+mon()+(!ui.liq?'':done?'<p>Ya liquidado. Revisa Roles de pago.</p>':!l.length?'<p>Sin ventas en este mes.</p>':form('liq',l.map((x,i)=>inp('v'+i,x.name+' · '+x.plan+' — valor a pagar ($)','','number','required min="0" step="0.01"')).join('')+'<div class="full">'+row('Anticipos aprobados a descontar','$'+adv.toFixed(2))+'</div>','Emitir liquidación')))},
+'Roles de pago y anticipos':()=>box('Roles de pago',sel('rp','Colaborador',staff().map(x=>x[0]))+mon()+(db().roles.map((r,i)=>r.m===ui.m&&(!ui.rp||r.n===ui.rp)?row(r.n,'Neto $'+r.net)+'<button type="button" class="btn soft" data-print="'+i+'">Imprimir / PDF</button>':'').join('')||'<p>Sin roles en este mes.</p>')),
+'Planes y precios':()=>['Gratuito','Emprendedor','Empresarial'].map(p=>fixed('plan|'+p,'Plan '+p,[['precio','Precio mensual ($)'],['costo','Costos o valores adicionales'],['beneficios','Beneficios (uno por línea)','area']])).join(''),
+'Portal público':()=>[['Encabezado',[['eslogan','Eslogan'],['titulo','Título principal'],['texto','Texto de presentación','area']]],['Contactos',[['telefono','Teléfono'],['whatsapp','WhatsApp'],['correo','Correo'],['direccion','Dirección'],['horario','Horario']]],['Redes y avisos',[['facebook','Facebook'],['instagram','Instagram'],['aviso','Datos adicionales','area']]]].map(([t,f])=>fixed('portal|'+t,t,f)).join(''),
+'Bitácora subadministrador':()=>box('Movimientos del subadministrador',mon()+(db().log.filter(x=>x.d.slice(0,7)===ui.m).map(x=>row(x.t,new Date(x.d).toLocaleString('es-EC'))).join('')||'<p>Sin movimientos en este mes.</p>')),
+'Control de contraseña y acceso':()=>fixed('acceso','Correos de acceso',[['ingreso','Correo con el que ingresas','email'],['envio','Correo donde recibes tus contraseñas','email']])
+};
+const show=()=>{$('#dashContent').innerHTML=views[ui.v]()};
+const prev=selectMenu;
+selectMenu=function(b,name){
+ const adm=['Administrador general','Subadministrador'].includes(activeAccount?.name);
+ if(adm&&(views[name]||name==='Acuerdos de venta')){
+  document.querySelectorAll('#sideItems button').forEach(x=>x.classList.toggle('active',x===b));
+  if(views[name]){ui.v=name;show();return}
+  prev(b,name);const v=db().f.acuerdo;
+  $('#dashContent').insertAdjacentHTML('afterbegin',box('Informar a un establecimiento',form('acuerdo',inp('shop','Establecimiento',v?.shop)+inp('info','Informativo del acuerdo',v?.info,'area'),'Enviar')));return}
+ prev(b,name)};
+const rd=renderDash;
+renderDash=function(a){rd(a);if(a.name==='Administrador general')$('#sideItems').insertAdjacentHTML('beforeend','<button type="button" onclick="selectMenu(this,\'Control de contraseña y acceso\')">Control de contraseña y acceso</button>')};
+document.addEventListener('change',e=>{const k=e.target.dataset.x;if(k){ui[k]=e.target.value||now();if(k!=='m')ui[k]=e.target.value;show()}});
+document.addEventListener('submit',e=>{const id=e.target.dataset.xf;if(!id)return;e.preventDefault();const d=db(),v=Object.fromEntries(new FormData(e.target));
+ if(id==='staff'){delete v.clave;d.staff.push(v)}
+ else if(id==='liq'){const items=sold(ui.liq).map((x,i)=>[x.name,x.plan,+v['v'+i]]),adv=main().advances.filter(a=>a.agent===ui.liq&&a.status==='Aprobado'&&a.date.slice(0,7)===ui.m).reduce((t,a)=>t+ +a.amount,0);d.roles.push({n:ui.liq,m:ui.m,items,adv,by:activeAccount.person,net:(items.reduce((t,x)=>t+x[2],0)-adv).toFixed(2)})}
+ else d.f[id]=v;
+ if(activeAccount.name==='Subadministrador')d.log.push({d:new Date().toISOString(),t:'Guardó: '+(ui.v||'Acuerdos de venta')});
+ put(d);if(id==='acuerdo'){const b=e.target.querySelector('button');b.textContent='✓ Enviado';b.className='btn xok'}else show();showToast('Guardado')});
+document.addEventListener('click',e=>{const i=e.target.dataset?.print;if(i===undefined)return;const r=db().roles[i],w=open('');if(!w)return showToast('Permite las ventanas emergentes');
+ w.document.write('<meta charset="utf-8"><body style="font-family:sans-serif;padding:30px"><h1><span style="background:#c9272c;color:#fff;padding:4px 12px;border-radius:8px">D</span> Directo</h1><h2>Rol de pago '+r.m+'</h2><p>Colaborador: <b>'+E(r.n)+'</b><br>Pagado por: '+E(r.by)+'</p><table border="1" cellpadding="8" style="border-collapse:collapse;width:100%">'+r.items.map(x=>'<tr><td>'+E(x[0])+'</td><td>'+E(x[1])+'</td><td>$'+x[2].toFixed(2)+'</td></tr>').join('')+'</table><p>Anticipos: -$'+r.adv.toFixed(2)+'</p><h3>Valor pagado: $'+r.net+'</h3>');w.document.close();w.print()});
 })();
 
 </script><style>

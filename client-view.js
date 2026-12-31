@@ -535,7 +535,6 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
     if(a.name==='Cliente')a.menu=['Mis compras actuales activas','Cotizaciones enviadas','Buscador de artículos y ofertas','Directorio de establecimientos','Estatus comercial y reclamos','Invitar a otro cliente','Mi perfil, usuario y contraseña'];
     if(a.name==='Establecimiento')a.menu=['Resumen','Vinculaciones','Solicitudes de clientes','Cartera y cobros','Estatus Comercial','Nueva venta','Clientes y cupos','Vitrina y catálogo','Reporte de cobranza','Plan, recibos y perfil'];
     prevRender(a);
-    if(a.name==='Administrador general')document.getElementById('sideItems').insertAdjacentHTML('beforeend','<button type="button" onclick="selectMenu(this,\'Textos legales\')">Textos legales</button>');
     document.getElementById('dashboard').classList.toggle('buyerView',a.name==='Cliente');
     if(a.name==='Cliente'){
       document.querySelector('.workProfile')?.insertAdjacentHTML('beforeend','<div class="profileStatus">'+badge(read())+'</div>');
@@ -770,4 +769,54 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
     showToast('Registro guardado en la demostración');
   });
   window.addEventListener('storage',e=>{if(e.key===KEY&&activeAccount)renderDash(activeAccount)});
+})();
+
+(()=>{
+const $=s=>document.querySelector(s),E=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}};
+const main=()=>get('directo-roles-demo-v2',{sales:[],advances:[]}),db=()=>get('directoAdmin',{f:{},staff:[],roles:[],log:[]});
+const put=d=>localStorage.setItem('directoAdmin',JSON.stringify(d));
+const now=()=>new Date().toLocaleDateString('sv').slice(0,7),ui={m:now()};
+const staff=()=>[['Jorge Salgado','Agente de venta'],['Andrea Villacís','Agente de venta'],['Pedro Cedeño','Agente de venta'],['Ricardo Morales','Supervisor'],...db().staff.map(x=>[x.nombre,x.rol])];
+const box=(t,h)=>'<section class="workPanel xbox"><h3>'+t+'</h3>'+h+'</section>';
+const inp=(n,l,v='',t='text',x='required')=>'<label>'+l+(t==='area'?'<textarea name="'+n+'" rows="3">'+E(v)+'</textarea>':'<input name="'+n+'" type="'+t+'" value="'+E(v)+'" '+x+'>')+'</label>';
+const sel=(k,l,o)=>'<label>'+l+'<select data-x="'+k+'"><option value="">Selecciona…</option>'+o.map(n=>'<option'+(ui[k]===n?' selected':'')+'>'+E(n)+'</option>').join('')+'</select></label>';
+const mon=()=>'<label>Mes<input type="month" data-x="m" value="'+ui.m+'"></label>';
+const form=(id,h,btn='Guardar',ok)=>'<form class="agentForm" data-xf="'+id+'">'+h+'<div class="full"><button class="btn '+(ok?'xok':'primary')+'">'+(ok?'✓ Guardado · actualizar':btn)+'</button></div></form>';
+const sold=n=>main().sales.filter(x=>x.agent===n&&x.date.slice(0,7)===ui.m&&x.status==='Pago confirmado'&&x.plan!=='Gratuito');
+const row=(a,b)=>'<div class="row"><b>'+E(a)+'</b><span>'+E(b)+'</span></div>';
+const fixed=(id,title,fields)=>{const v=db().f[id]||{};return box(title,form(id,fields.map(([n,l,t])=>inp(n,l,v[n],t||'text','')).join(''),'Guardar',db().f[id]))};
+const views={
+'Establecimientos':()=>box('Establecimientos afiliados',main().sales.filter(x=>x.status==='Pago confirmado').map(x=>{const n=new Date(x.date+'T12:00');n.setMonth(n.getMonth()+1);return '<details><summary class="row"><b>'+E(x.name)+'</b><span>'+E(x.plan)+'</span></summary>'+row('RUC',x.identity||'—')+row('Último pago',x.date)+row('Próximo pago',x.plan==='Gratuito'?'No aplica':n.toLocaleDateString('es-EC'))+row('Valor a pagar',x.plan==='Gratuito'?'$0':db().f['plan|'+x.plan]?.precio?'$'+db().f['plan|'+x.plan].precio:'Define el precio en Planes y precios')+'</details>'}).join('')),
+'Historial de ventas':()=>box('Ventas por colaborador',sel('who','Colaborador',staff().map(x=>x[0]))+mon()+(ui.who?sold(ui.who).map(x=>row(x.name,x.plan+' · '+x.date)).join('')||'<p>Sin ventas en este mes.</p>':'')),
+'Personal y presupuestos':()=>['Presupuesto de agente colaborador','Presupuesto de grupo'].map((t,i)=>{const k=i?'sup':'ag',n=ui[k],id='meta|'+k+'|'+n+'|'+ui.m,v=db().f[id];return box(t,sel(k,i?'Supervisor':'Colaborador',staff().filter(x=>!i||x[1]==='Supervisor').map(x=>x[0]))+mon()+(n?form(id,inp('count','Clientes objetivo',v?.count,'number')+inp('amount','Monto objetivo ($)',v?.amount,'number'),'Guardar presupuesto',v):''))}).join(''),
+'Personal y roles':()=>box('Nuevo personal o rol',form('staff',inp('nombre','Nombres y apellidos')+inp('cedula','Número de cédula')+inp('direccion','Dirección de domicilio')+inp('ciudad','Ciudad')+inp('telefono','Teléfono','','tel')+inp('codigo','Código')+'<label>Rol<select name="rol">'+['Supervisor','Agente de venta','Asistente de cobranza',...(activeAccount.name==='Administrador general'?['Subadministrador']:[])].map(r=>'<option>'+r+'</option>').join('')+'</select></label>'+inp('usuario','Usuario (correo)','','email')+inp('clave','Contraseña (demo: no se guarda)','','password'),'Crear'))+box('Personal registrado',db().staff.map(x=>row(x.nombre+' · '+x.codigo,x.rol+' · '+x.usuario)).join('')||'<p>Sin registros nuevos.</p>'),
+'Liquidación de agentes':()=>{const l=ui.liq?sold(ui.liq):[],adv=main().advances.filter(a=>a.agent===ui.liq&&a.status==='Aprobado'&&a.date.slice(0,7)===ui.m).reduce((t,a)=>t+ +a.amount,0),done=db().roles.some(r=>r.n===ui.liq&&r.m===ui.m);return box('Liquidación de agentes',sel('liq','Agente a liquidar',staff().map(x=>x[0]))+mon()+(!ui.liq?'':done?'<p>Ya liquidado. Revisa Roles de pago.</p>':!l.length?'<p>Sin ventas en este mes.</p>':form('liq',l.map((x,i)=>inp('v'+i,x.name+' · '+x.plan+' — valor a pagar ($)','','number','required min="0" step="0.01"')).join('')+'<div class="full">'+row('Anticipos aprobados a descontar','$'+adv.toFixed(2))+'</div>','Emitir liquidación')))},
+'Roles de pago y anticipos':()=>box('Roles de pago',sel('rp','Colaborador',staff().map(x=>x[0]))+mon()+(db().roles.map((r,i)=>r.m===ui.m&&(!ui.rp||r.n===ui.rp)?row(r.n,'Neto $'+r.net)+'<button type="button" class="btn soft" data-print="'+i+'">Imprimir / PDF</button>':'').join('')||'<p>Sin roles en este mes.</p>')),
+'Planes y precios':()=>['Gratuito','Emprendedor','Empresarial'].map(p=>fixed('plan|'+p,'Plan '+p,[['precio','Precio mensual ($)'],['costo','Costos o valores adicionales'],['beneficios','Beneficios (uno por línea)','area']])).join(''),
+'Portal público':()=>[['Encabezado',[['eslogan','Eslogan'],['titulo','Título principal'],['texto','Texto de presentación','area']]],['Contactos',[['telefono','Teléfono'],['whatsapp','WhatsApp'],['correo','Correo'],['direccion','Dirección'],['horario','Horario']]],['Redes y avisos',[['facebook','Facebook'],['instagram','Instagram'],['aviso','Datos adicionales','area']]]].map(([t,f])=>fixed('portal|'+t,t,f)).join(''),
+'Bitácora subadministrador':()=>box('Movimientos del subadministrador',mon()+(db().log.filter(x=>x.d.slice(0,7)===ui.m).map(x=>row(x.t,new Date(x.d).toLocaleString('es-EC'))).join('')||'<p>Sin movimientos en este mes.</p>')),
+'Control de contraseña y acceso':()=>fixed('acceso','Correos de acceso',[['ingreso','Correo con el que ingresas','email'],['envio','Correo donde recibes tus contraseñas','email']])
+};
+const show=()=>{$('#dashContent').innerHTML=views[ui.v]()};
+const prev=selectMenu;
+selectMenu=function(b,name){
+ const adm=['Administrador general','Subadministrador'].includes(activeAccount?.name);
+ if(adm&&(views[name]||name==='Acuerdos de venta')){
+  document.querySelectorAll('#sideItems button').forEach(x=>x.classList.toggle('active',x===b));
+  if(views[name]){ui.v=name;show();return}
+  prev(b,name);const v=db().f.acuerdo;
+  $('#dashContent').insertAdjacentHTML('afterbegin',box('Informar a un establecimiento',form('acuerdo',inp('shop','Establecimiento',v?.shop)+inp('info','Informativo del acuerdo',v?.info,'area'),'Enviar')));return}
+ prev(b,name)};
+const rd=renderDash;
+renderDash=function(a){rd(a);if(a.name==='Administrador general')$('#sideItems').insertAdjacentHTML('beforeend','<button type="button" onclick="selectMenu(this,\'Control de contraseña y acceso\')">Control de contraseña y acceso</button>')};
+document.addEventListener('change',e=>{const k=e.target.dataset.x;if(k){ui[k]=e.target.value||now();if(k!=='m')ui[k]=e.target.value;show()}});
+document.addEventListener('submit',e=>{const id=e.target.dataset.xf;if(!id)return;e.preventDefault();const d=db(),v=Object.fromEntries(new FormData(e.target));
+ if(id==='staff'){delete v.clave;d.staff.push(v)}
+ else if(id==='liq'){const items=sold(ui.liq).map((x,i)=>[x.name,x.plan,+v['v'+i]]),adv=main().advances.filter(a=>a.agent===ui.liq&&a.status==='Aprobado'&&a.date.slice(0,7)===ui.m).reduce((t,a)=>t+ +a.amount,0);d.roles.push({n:ui.liq,m:ui.m,items,adv,by:activeAccount.person,net:(items.reduce((t,x)=>t+x[2],0)-adv).toFixed(2)})}
+ else d.f[id]=v;
+ if(activeAccount.name==='Subadministrador')d.log.push({d:new Date().toISOString(),t:'Guardó: '+(ui.v||'Acuerdos de venta')});
+ put(d);if(id==='acuerdo'){const b=e.target.querySelector('button');b.textContent='✓ Enviado';b.className='btn xok'}else show();showToast('Guardado')});
+document.addEventListener('click',e=>{const i=e.target.dataset?.print;if(i===undefined)return;const r=db().roles[i],w=open('');if(!w)return showToast('Permite las ventanas emergentes');
+ w.document.write('<meta charset="utf-8"><body style="font-family:sans-serif;padding:30px"><h1><span style="background:#c9272c;color:#fff;padding:4px 12px;border-radius:8px">D</span> Directo</h1><h2>Rol de pago '+r.m+'</h2><p>Colaborador: <b>'+E(r.n)+'</b><br>Pagado por: '+E(r.by)+'</p><table border="1" cellpadding="8" style="border-collapse:collapse;width:100%">'+r.items.map(x=>'<tr><td>'+E(x[0])+'</td><td>'+E(x[1])+'</td><td>$'+x[2].toFixed(2)+'</td></tr>').join('')+'</table><p>Anticipos: -$'+r.adv.toFixed(2)+'</p><h3>Valor pagado: $'+r.net+'</h3>');w.document.close();w.print()});
 })();
