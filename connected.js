@@ -167,6 +167,11 @@
   function groupBox(s){const m=month(),g=s.groupGoals?.[m]||{count:30,amount:3600},l=s.sales.filter(x=>TEAM.includes(x.agent)&&x.status==='Pago confirmado'&&x.plan!=='Gratuito'&&x.date.slice(0,7)===m),total=l.reduce((n,x)=>n+Number(s.plans[x.plan]||0),0),p=Math.round(l.length*100/g.count);
     return '<section class="goalPanel"><div class="goalHeading"><span class="workEyebrow">Presupuesto mensual del grupo</span><h2>Mi cumplimiento</h2><p>Periodo '+m+' · Planes pagados</p></div><div class="goalBody"><div class="goalRing" style="--progress:'+Math.min(100,p)+'%"><div><b>'+p+'%</b><small>cumplido</small></div></div><div class="goalText"><b>'+l.length+' de '+g.count+' clientes</b><span>'+Math.max(0,g.count-l.length)+' para alcanzar la meta</span></div><div class="goalAmount">Monto de planes <b>$'+total.toFixed(2)+'</b> de $'+Number(g.amount).toFixed(2)+'</div></div></section>'}
   document.addEventListener('submit',e=>{if(!e.target.matches('[data-group]'))return;e.preventDefault();const s=read(),d=Object.fromEntries(new FormData(e.target));(s.groupGoals=s.groupGoals||{})[month()]={count:Math.max(1,Number(d.count)),amount:Number(d.amount)};save(s);showToast('Presupuesto de grupo guardado')});
+  function gestiones(p){
+    return '<h4>Gestiones realizadas</h4>'+((p.log||[]).map(g=>'<div class="row"><div><b>'+dateText(g.date)+' · '+esc(g.time)+' — '+esc(g.decision)+'</b><small>Plan de interés: '+esc(g.plan)+'</small><small>'+esc(g.note)+'</small></div></div>').join('')||'<p>Sin gestiones registradas.</p>')+
+      '<form class="agentForm" data-gestion="'+p.id+'"><label>Fecha<input type="date" name="date" required></label><label>Hora<input type="time" name="time" required></label><label>Decisión<select name="decision"><option>En decisión</option><option>Posible compra</option><option>Volver a visitar</option><option>No interesado</option></select></label><label>Plan de interés<select name="plan">'+['Por definir','Gratuito','Emprendedor','Empresarial'].map(x=>'<option'+(x===p.plan?' selected':'')+'>'+x+'</option>').join('')+'</select></label><label class="full">Observación<textarea name="note" rows="3" required></textarea></label><div class="full"><button class="btn primary">Guardar gestión</button></div></form>';
+  }
+  document.addEventListener('submit',e=>{const f=e.target;if(!f.dataset.gestion)return;e.preventDefault();const s=read(),p=s.prospects.find(x=>String(x.id)===f.dataset.gestion),g=Object.fromEntries(new FormData(f));(p.log=p.log||[]).push(g);p.status=g.decision;save(s);sup.open=p.id;render('Equipo de agentes');showToast('Gestión guardada')});
   function render(name){
     const s=read(),r=role(),c=document.getElementById('dashContent');
     if(r==='Vendedor'){
@@ -200,7 +205,7 @@
       else if(name==='Equipo de agentes'){
         const n=sup.agent;
         c.innerHTML=panel('Equipo de agentes','Pulsa un nombre para ver su trabajo. Porcentaje del mes actual.',TEAM.map(t=>'<div class="row"><button type="button" class="btn '+(t===n?'primary':'soft')+'" data-supagent="'+esc(t)+'">'+esc(t)+'</button>'+pill(pct(sold(t,month()).length,goal)+' del mes')+'</div>').join(''))+
-          (n?panel(n,'Ventas pagadas y gestiones del periodo.',picker+agentGoal(n,sold(n,m).length,(s.goals[m]||{count:10}).count)+'<h3>Establecimientos afiliados y pagados</h3>'+saleTable(sold(n,m))+'<h3>Establecimientos captados en el mes</h3>'+(s.prospects.filter(p=>p.agent===n&&p.date.slice(0,7)===m).map(p=>'<details class="fold"><summary><b>'+esc(p.name)+'</b><span>'+dateText(p.date)+' · '+esc(p.status)+'</span></summary>'+[['RUC o cédula',p.ruc],['Dirección',p.address],['Teléfono',p.phone],['Contacto',p.contact],['GPS',p.gps]].map(([k,v])=>'<div class="row"><b>'+k+'</b><span>'+esc(v||'—')+'</span></div>').join('')+(p.gps?'<a class="btn soft" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(p.gps)+'">📍 Ver ubicación en el mapa</a>':'')+'</details>').join('')||'<p>Sin captaciones en este mes.</p>')):'');
+          (n?panel(n,'Ventas pagadas y gestiones del periodo.',picker+agentGoal(n,sold(n,m).length,(s.goals[m]||{count:10}).count)+'<h3>Establecimientos afiliados y pagados</h3>'+saleTable(sold(n,m))+'<h3>Establecimientos captados en el mes</h3>'+(s.prospects.filter(p=>p.agent===n&&p.date.slice(0,7)===m).map(p=>'<details class="fold"'+(sup.open==p.id?' open':'')+'><summary><b>'+esc(p.name)+'</b><span>'+dateText(p.date)+' · '+esc(p.status)+'</span></summary>'+[['RUC o cédula',p.ruc],['Dirección',p.address],['Teléfono',p.phone],['Contacto',p.contact],['GPS',p.gps]].map(([k,v])=>'<div class="row"><b>'+k+'</b><span>'+esc(v||'—')+'</span></div>').join('')+(p.gps?'<a class="btn soft" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(p.gps)+'">📍 Ver ubicación en el mapa</a>':'')+gestiones(p)+'</details>').join('')||'<p>Sin captaciones en este mes.</p>')):'');
       }
       else if(name==='Estado de establecimiento')c.innerHTML=statusSearch()+panel('Captaciones del equipo · '+(sup.month||month()),'Cambia el mes para ver el historial.','<label class="monthPick">Mes<input type="month" data-supmonth value="'+(sup.month||month())+'"></label>'+table(['Establecimiento','Captado por','Registro','Se libera en','Estado'],s.prospects.filter(p=>p.date.slice(0,7)===(sup.month||month())).map(p=>[esc(p.name),esc(p.agent),dateText(p.date),active(p)?remaining(p.until)+' días':'Liberado',esc(p.status)])))+capture();
       else if(name==='Metas')c.innerHTML=panel('Metas del mes','Clientes con plan pagado.',table(['Objetivo','Meta','Logrado','Avance'],[['Personal',SUPGOAL,mine.filter(p=>p.status==='Afiliado'&&p.date.slice(0,7)===month()).length],['Grupo',(s.groupGoals?.[month()]||{count:30}).count,sold(null,month()).length]].map(x=>[x[0]+(x[0]==='Personal'?' (ejemplo)':''),x[1],x[2],pct(x[2],x[1])])));
@@ -227,9 +232,16 @@
     if(a.name==='Subadministrador')a.menu=a.menu.filter(x=>x!=='Bitácora'&&x!=='Presupuestos de agentes').map(x=>x==='Clientes y Score'?'Estatus comercial':x);
     if(a.name==='Administrador general')a.menu=a.menu.map(x=>x==='Presupuestos de agentes'?'Personal y presupuestos':x);
     originalRender(a);addProfile(a);
+    if(['Administrador general','Subadministrador'].includes(a.name))unify(a);
     if(a.name==='Supervisor'){sup.agent=sup.month=null;render('Resumen')}
     if(a.name==='Vendedor')render('Resumen');
   };
+  function unify(a){
+    const list=['Resumen','Establecimientos','Acuerdos de venta','Reclamos y llamados','Asistente cobranza','Estatus comercial','Captaciones','Historial de ventas','Personal y roles','Personal y presupuestos','Liquidación de agentes','Roles de pago y anticipos'];
+    if(a.name==='Administrador general')list.push('Política de anticipos','Planes y precios','Portal público','Bitácora subadministrador','Textos legales');
+    document.getElementById('sideItems').innerHTML=list.map(n=>'<button type="button" onclick="selectMenu(this,\''+n+'\')">'+(n==='Captaciones'?'Captaciones de establecimientos':n)+'</button>').join('');
+    document.querySelector('#sideItems button').classList.add('active');
+  }
   selectMenu=function(b,name){if(render(name)){
     document.querySelectorAll('#sideItems button').forEach(x=>x.classList.toggle('active',x===b));return;
   }originalSelect(b,name)};
@@ -345,3 +357,8 @@
   }
   window.addEventListener('storage',e=>{if(e.key===KEY&&activeAccount)renderDash(activeAccount)});
 })();
+
+(()=>{const b=document.createElement('button');b.id='themeBtn';b.type='button';
+const set=d=>{document.documentElement.classList.toggle('dark',d);b.textContent=d?'☀️ Claro':'🌙 Oscuro'};
+let d=false;try{d=localStorage.getItem('directoTema')==='oscuro'}catch(e){}
+set(d);b.onclick=()=>{d=!d;set(d);try{localStorage.setItem('directoTema',d?'oscuro':'claro')}catch(e){}};document.body.appendChild(b)})();

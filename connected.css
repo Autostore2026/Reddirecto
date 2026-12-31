@@ -62,3 +62,17 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   #printSheet .table td,#printSheet .table th{border-bottom:1px solid #bbb;padding:8px;text-align:left;font-size:11pt}
   #printSheet .payTotals{break-inside:avoid}
 }
+
+/* Celular: menú a la izquierda */
+@media(max-width:850px){
+.dashWrap{grid-template-columns:104px minmax(0,1fr)!important;gap:8px;padding:8px}
+.side{display:block!important;position:sticky!important;top:70px!important;max-height:calc(100dvh - 80px);overflow-y:auto!important;padding:5px!important}
+.side button{display:block;width:100%;margin:0 0 4px;padding:9px 5px;font-size:11px;white-space:normal;text-align:left;overflow-wrap:anywhere}
+.mainDash{min-width:0;overflow-x:auto}
+.mainDash .agentForm{grid-template-columns:1fr}
+.mainDash input,.mainDash select,.mainDash textarea{max-width:100%}
+}
+/* Fondo oscuro */
+html.dark{filter:invert(.92) hue-rotate(180deg);background:#fff}
+html.dark img{filter:invert(1) hue-rotate(180deg)}
+#themeBtn{position:fixed;right:12px;bottom:12px;z-index:9999;border:1px solid #888;border-radius:99px;background:#fff;color:#111;padding:10px 14px;cursor:pointer}
