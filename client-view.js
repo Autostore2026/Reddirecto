@@ -311,6 +311,7 @@
     return sum===total&&total>0;
   }
   document.addEventListener('input',e=>{
+    const sent=e.target.closest('#nvForm')?.querySelector('.btn.sent');if(sent){sent.textContent='Enviar cotización';sent.classList.replace('sent','primary');sent.disabled=false;e.target.closest('#nvForm').querySelector('.visitMessage')?.remove()}
     if(e.target.id==='nvSearch'){const s=read(),q=e.target.value.trim().toLowerCase();document.getElementById('nvResult').innerHTML=findClient(s,q)}
     else if(e.target.closest('#nvForm'))recalc(['total','entry','count','frequency','start'].includes(e.target.name));
   });
@@ -320,14 +321,14 @@
     if(!recalc()){showToast('Las cuotas deben sumar el total');return}
     const s=read(),values=[...f.querySelectorAll('.payInput')].map(x=>Number(x.value));
     s.quotes.push({id:uid(),shop:merchantShop,product:f.product.value,entry:Number(f.entry.value)||0,dates:[...f.querySelectorAll('.nvDate')].map(x=>x.value),count:values.length,frequency:f.frequency.value,method:'Crédito directo',instrument:f.method.value,installment:values[0],values,status:'Enviada',date:day(),until:add(day(),7),visit:'',note:''});
-    save(s);showToast('Cotización enviada al cliente (demostración)');
+    save(s);const b=f.querySelector('.btn.primary,.btn.sent');b.textContent='✓ Cotización enviada';b.classList.replace('primary','sent');b.disabled=true;b.parentNode.insertAdjacentHTML('afterend','<div class="full visitMessage">Enviada a '+esc(CLIENT)+' el '+date(day())+'.</div>');showToast('Cotización enviada al cliente (demostración)');
   });
   document.addEventListener('click',e=>{
     if(e.target.id!=='nvPdf')return;const f=document.getElementById('nvForm');
     if(!f.reportValidity())return;if(f.client.value!==CLIENT){showToast('Elige un cliente vinculado de la lista');return}if(!recalc()){showToast('Las cuotas deben sumar el total');return}
     let p=document.getElementById('printSheet');if(!p){p=document.createElement('div');p.id='printSheet';document.body.appendChild(p)}
     const t=document.getElementById('nvRows').cloneNode(true);const live=document.querySelectorAll('#nvRows input');t.querySelectorAll('input').forEach((x,i)=>{const v=live[i];x.replaceWith(v.type==='date'?date(v.value):money(v.value))});
-    p.innerHTML='<h1>Cotización</h1><h2>'+esc(merchantShop)+'</h2><p>'+clientData(read())+'<br>Producto: '+esc(f.product.value)+'<br>Total: '+money(f.total.value)+' · '+esc(f.frequency.value)+' · '+esc(f.method.value)+'<br>Entrada: '+money(f.entry.value||0)+'<br>Fecha final: '+date(f.due.value)+'</p>'+t.innerHTML;
+    p.innerHTML=logoImg(read(),merchantShop)+'<h1>Cotización</h1><h2>'+esc(merchantShop)+'</h2><p>'+clientData(read())+'<br>Producto: '+esc(f.product.value)+'<br>Total: '+money(f.total.value)+' · '+esc(f.frequency.value)+' · '+esc(f.method.value)+'<br>Entrada: '+money(f.entry.value||0)+'<br>Fecha final: '+date(f.due.value)+'</p>'+t.innerHTML;
     window.print();
   });
   const tag=q=>{const t=q.paid>=q.amount?['Pagado','ok']:q.due<day()?['Vencido','late']:q.due===day()?['Hoy','today']:['Por vencer','next'];return '<span class="est '+t[1]+'">'+t[0]+'</span>'};
@@ -340,7 +341,7 @@
     const b=e.target.closest('[data-stmt]');if(!b)return;const s=read(),a=b.dataset.stmt,c=s.credits.find(x=>String(x.id)===b.dataset.id);if(!c)return;
     if(a==='view'||a==='edit'){modal('Estado de cuenta',statement(c,a==='edit')+'<div class="workActions">'+(a==='edit'?'<button type="button" class="btn primary" data-stmt="save" data-id="'+esc(c.id)+'">Guardar cambios</button>':'<button type="button" class="btn primary" data-stmt="pdf" data-id="'+esc(c.id)+'">Descargar PDF</button>')+'<button type="button" class="btn soft" data-stmt="close" data-id="'+esc(c.id)+'">Cerrar</button></div>');return}
     if(a==='close'){b.closest('.clientModal').remove();return}
-    if(a==='pdf'){let p=document.getElementById('printSheet');if(!p){p=document.createElement('div');p.id='printSheet';document.body.appendChild(p)}p.innerHTML=statement(c,false);window.print();return}
+    if(a==='pdf'){let p=document.getElementById('printSheet');if(!p){p=document.createElement('div');p.id='printSheet';document.body.appendChild(p)}p.innerHTML=logoImg(s,c.shop)+statement(c,false);window.print();return}
     const rows=[...b.closest('.clientModal').querySelectorAll('.cuota')].map(r=>({due:r.querySelector('[data-k=due]').value,amount:cents(r.querySelector('[data-k=amount]').value),paid:cents(r.querySelector('[data-k=paid]').value)}));
     if(rows.some(r=>!r.due||r.amount<0||r.paid<0||r.paid>r.amount)){showToast('Revisa fechas y valores: el abono no puede superar la cuota');return}
     if(rows.reduce((t,r)=>t+r.amount,0)!==cents(c.total)){showToast('Las cuotas deben seguir sumando '+money(c.total));return}
@@ -372,12 +373,12 @@
       if(info.plan!=='Empresarial')return panel('Reporte de cobranza','Disponible solo para el plan Empresarial.','');
       const sent=(s.collections||[]).filter(r=>r.shop===shop);
       return panel('Enviar clientes a cobranza','Marca las deudas que quieres que gestionemos.',open.length?'<form data-shopform="collect">'+open.map(c=>'<label class="row"><span><input type="checkbox" name="credit" value="'+esc(c.id)+'"'+(sent.some(r=>r.credit===String(c.id))?' disabled':'')+'> '+esc(CLIENT)+' · '+esc(c.product)+'</span><b>'+money(balance(c))+'</b>'+pill(installments(c).some(q=>q.label==='Vencida')?'Vencida':'Por cobrar')+'</label>').join('')+'<div class="workActions"><button class="btn primary">Enviar a administración</button></div></form>':'<p>No hay saldos pendientes.</p>')+
-        panel('Seguimiento de cobranza','Lo que reporte el asistente asignado.',sent.map(r=>'<div class="row"><span>Enviado el '+date(r.date)+'</span>'+pill('Pendiente de asignar','goldpill')+'</div>').join('')+'<p>Aún no hay llamadas registradas.</p>');
+        panel('Seguimiento de cobranza','Lo que reporte el asistente asignado.',sent.map(r=>'<div class="row"><span>Enviado el '+date(r.date)+'</span>'+pill(r.aide?'Asignado a '+r.aide:'Pendiente de asignar','goldpill')+'</div>'+callList(r)).join(''));
     }
     if(name==='Plan, recibos y perfil'){
       const own=s.shopProfiles?.[shop]?.own||{};
       const f=(label,k,v,req)=>field(label,k,'text',v||'',req?'required':'');
-      return panel('Perfil del establecimiento','Plan actual: '+info.plan+'. El representante solo lo verá la administración.','<form class="agentForm" data-shopform="profile">'+f('Nombre del establecimiento','name',own.name||shop,1)+f('Razón social','legalName',info.legalName,1)+f('RUC','ruc',info.ruc,1)+f('Representante o encargado','contact',own.contact,1)+f('Teléfono','phone',info.phone,1)+f('Dirección','address',info.address,1)+f('Página web','web',info.web)+f('Redes sociales','social',info.social)+f('Ubicación GPS','gps',info.gps)+'<div class="full">'+box(legalText(s,'shop',shop))+'<label class="check"><input type="checkbox" required> Acepto este acuerdo.</label></div><div class="full workActions"><button class="btn primary">Guardar perfil</button><button type="button" class="btn soft" data-gps>Usar mi ubicación</button></div></form>')+panel('Recibos','Los envía la administración cuando registra tu pago.','<p>Aún no tienes recibos.</p>');
+      return panel('Perfil del establecimiento','Plan actual: '+info.plan+'. El representante solo lo verá la administración.','<form class="agentForm" data-shopform="profile">'+f('Nombre del establecimiento','name',own.name||shop,1)+f('Razón social','legalName',info.legalName,1)+f('RUC','ruc',info.ruc,1)+f('Representante o encargado','contact',own.contact,1)+f('Teléfono','phone',info.phone,1)+f('Dirección','address',info.address,1)+f('Página web','web',info.web)+f('Redes sociales','social',info.social)+f('Ubicación GPS','gps',info.gps)+'<label class="full">Logo del negocio (para impresos)<input type="file" accept="image/*" data-logo></label><div class="full">'+logoImg(s,shop)+'</div><div class="full">'+box(legalText(s,'shop',shop))+'<label class="check"><input type="checkbox" required> Acepto este acuerdo.</label></div><div class="full workActions"><button class="btn primary">Guardar perfil</button><button type="button" class="btn soft" data-gps>Usar mi ubicación</button></div></form>')+panel('Recibos','Los envía la administración cuando registra tu pago.','<p>Aún no tienes recibos.</p>');
     }
     return null;
   }
@@ -462,7 +463,39 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
     if(!e.target.matches('[data-client-form="quote"]'))return;const s=read(),d=new FormData(e.target);
     [...EXTRA.map(x=>x[0]),'gps'].forEach(k=>{if(d.get(k))s.profile[k]=d.get(k)});save(s);
   },true);
+  const logoImg=(s,shop)=>s.logos?.[shop]?'<img class="shopLogo" alt="Logo" src="'+s.logos[shop]+'">':'';
+  document.addEventListener('change',e=>{if(!e.target.matches('[data-logo]')||!e.target.files[0])return;const img=new Image(),url=URL.createObjectURL(e.target.files[0]);img.onload=()=>{const k=Math.min(1,240/img.width,120/img.height),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);const s=read();(s.logos=s.logos||{})[merchantShop]=c.toDataURL('image/png');save(s);URL.revokeObjectURL(url);navigate('Plan, recibos y perfil')};img.src=url});
+  // Circuito de cobranza
+  const AIDES=['Daniela Torres'],monthNow=()=>day().slice(0,7);let cobMonth='';
+  const cobRows=s=>(s.collections||[]).filter(r=>r.date.slice(0,7)===(cobMonth||monthNow())).map(r=>({r,c:s.credits.find(c=>String(c.id)===r.credit)})).filter(x=>x.c);
+  const cobPick=()=>'<label class="monthPick">Mes en curso<input type="month" data-cobmonth value="'+(cobMonth||monthNow())+'"></label>';
+  const callList=r=>(r.calls||[]).map(k=>'<div class="row"><span>'+date(k.date)+' '+k.time+' · '+esc(k.answer)+'</span><span>'+esc(k.note)+'</span></div>').join('')||'<p>Sin llamadas registradas.</p>';
+  const byShop=l=>[...new Set(l.map(x=>x.r.shop))].map(shop=>[shop,l.filter(x=>x.r.shop===shop)]);
+  const plan=c=>installments(c).map(q=>'<div class="row"><span>Cuota '+(q.i+1)+' · '+date(q.due)+' · '+money(q.amount-q.paid)+'</span>'+tag(q)+'</div>').join('');
+  const btnCob=(a,id,t,done)=>'<button type="button" class="btn '+(done?'sent':'primary')+'" data-cob="'+a+'" data-id="'+esc(id)+'">'+(done?'✓ ':'')+t+'</button>';
+  const report=(s,shop,l)=>logoImg(s,shop)+'<h2>Reporte de cobranza · '+esc(shop)+'</h2><p>Mes '+(cobMonth||monthNow())+'</p>'+l.map(x=>'<h3>'+esc(CLIENT)+' · '+esc(x.c.product)+' · Saldo '+money(balance(x.c))+'</h3>'+callList(x.r)).join('');
+  function cobView(name){
+    const s=read(),who=activeAccount.name,aide=who==='Asistente de cobranza',boss=['Administrador general','Subadministrador'].includes(who);
+    let l=cobRows(s);if(aide)l=l.filter(x=>x.r.aide===activeAccount.person);
+    const shops=(title,body)=>panel(title,'',cobPick()+(byShop(l).map(([shop,rows])=>'<details class="clientCredit"><summary><b>'+esc(shop)+'</b> · '+rows.length+' enviados</summary>'+rows.map(body).join('')+'</details>').join('')||'<p>No hay clientes en este mes.</p>'));
+    const reports=()=>panel('Reporte de actividad','Consolidado por establecimiento.',cobPick()+(byShop(l).map(([shop,rows])=>'<div class="clientCredit">'+report(s,shop,rows)+'<div class="workActions">'+btnCob('pdf',shop,'Descargar PDF')+(aide?btnCob('send',shop,s.reports?.[shop+(cobMonth||monthNow())]?'Enviado':'Enviar al establecimiento',s.reports?.[shop+(cobMonth||monthNow())]):'')+'</div></div>').join('')||'<p>Sin actividad en este mes.</p>'));
+    if(boss&&name==='Asistente cobranza')return shops('Cobranzas recibidas',x=>'<div class="row"><span>'+esc(CLIENT)+' · '+money(balance(x.c))+'</span>'+AIDES.map(a=>btnCob('assign',x.r.credit,x.r.aide?'Asignado a '+a:'Asignar a '+a,x.r.aide)).join('')+'</div>')+reports();
+    if(!aide)return null;
+    if(name==='Clientes de establecimientos asignados')return shops('Clientes de establecimientos asignados',x=>'<div class="row"><b>'+esc(CLIENT)+'</b><span>Cédula '+esc(s.profile.id)+' · '+esc(s.profile.phone)+' · '+esc(s.profile.address)+'</span></div>'+plan(x.c));
+    if(name==='Gestiones')return shops('Gestiones del mes',x=>'<h3>'+esc(CLIENT)+' · '+esc(s.profile.phone)+'</h3>'+callList(x.r)+'<form class="agentForm" data-call="'+esc(x.r.credit)+'"><label>Respuesta<select name="answer"><option>Contestó</option><option>No contestó</option><option>Prometió pago</option></select></label>'+field('Observación','note','text','','required')+'<div class="full"><button class="btn primary">Registrar llamada</button></div></form>');
+    if(name==='Reporte de actividad')return reports();
+    return null;
+  }
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-cob]');if(!b)return;const s=read(),a=b.dataset.cob,id=b.dataset.id,m=cobMonth||monthNow();
+    if(a==='pdf'){let p=document.getElementById('printSheet');if(!p){p=document.createElement('div');p.id='printSheet';document.body.appendChild(p)}p.innerHTML=report(s,id,cobRows(s).filter(x=>x.r.shop===id&&(activeAccount.name!=='Asistente de cobranza'||x.r.aide===activeAccount.person)));window.print();return}
+    if(a==='assign')s.collections.find(r=>r.credit===id).aide=AIDES[0];else(s.reports=s.reports||{})[id+m]=day();
+    save(s);navigate(document.querySelector('#sideItems button.active').textContent);
+  });
+  document.addEventListener('submit',e=>{const f=e.target;if(!f.dataset.call)return;e.preventDefault();const s=read(),r=s.collections.find(r=>r.credit===f.dataset.call),d=Object.fromEntries(new FormData(f));(r.calls=r.calls||[]).push({...d,date:day(),time:new Date().toTimeString().slice(0,5)});save(s);navigate('Gestiones')});
+  document.addEventListener('change',e=>{if(e.target.matches('[data-cobmonth]')){cobMonth=e.target.value;navigate(document.querySelector('#sideItems button.active').textContent)}});
   function navigate(name){
+    const cv=cobView(name);if(cv!==null){document.getElementById('dashContent').innerHTML=cv;document.querySelectorAll('#sideItems button').forEach(x=>x.classList.toggle('active',x.textContent===name));return true}
     if(name==='Textos legales'&&activeAccount?.name==='Administrador general'){showAdmin();document.querySelectorAll('#sideItems button').forEach(x=>x.classList.toggle('active',x.textContent===name));return true}
     
     const r=activeAccount?.name,s=read();let html=null;

@@ -292,9 +292,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       '<label>Monto objetivo ($)<input name="amount" type="number" min="0" step="0.01" value="'+esc(g.amount)+'" required></label><div class="full"><button class="btn primary">Guardar presupuesto</button></div></form>');
   }
   const TEAM=['Jorge Salgado','Andrea Villacís','Pedro Cedeño'],SUPGOAL=3,sup={};
-  const who=()=>role()==='Supervisor'?activeAccount.person:AGENT;
+  const who=()=>role()==='Vendedor'?AGENT:activeAccount.person;
   document.addEventListener('click',e=>{const b=e.target.closest('[data-supagent]');if(b){sup.agent=b.dataset.supagent;render('Equipo de agentes')}});
   document.addEventListener('change',e=>{if(e.target.matches('[data-supmonth]')){sup.month=e.target.value;render(document.querySelector('#sideItems button.active')?.textContent||'Resumen')}});
+  function groupBox(s){const m=month(),g=s.groupGoals?.[m]||{count:30,amount:3600},l=s.sales.filter(x=>TEAM.includes(x.agent)&&x.status==='Pago confirmado'&&x.plan!=='Gratuito'&&x.date.slice(0,7)===m),total=l.reduce((n,x)=>n+Number(s.plans[x.plan]||0),0),p=Math.round(l.length*100/g.count);
+    return '<section class="goalPanel"><div><span class="workEyebrow">Presupuesto mensual del grupo</span><h2>Mi cumplimiento: '+p+'%</h2><p>'+l.length+' de '+g.count+' clientes · Monto $'+total.toFixed(2)+' de $'+Number(g.amount).toFixed(2)+'</p></div></section>'}
+  document.addEventListener('submit',e=>{if(!e.target.matches('[data-group]'))return;e.preventDefault();const s=read(),d=Object.fromEntries(new FormData(e.target));(s.groupGoals=s.groupGoals||{})[month()]={count:Math.max(1,Number(d.count)),amount:Number(d.amount)};save(s);showToast('Presupuesto de grupo guardado')});
   function render(name){
     const s=read(),r=role(),c=document.getElementById('dashContent');
     if(r==='Vendedor'){
@@ -307,11 +310,17 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       else if(name==='Actualizar clave')c.innerHTML=panel('Actualizar clave','La cuenta la entrega administración.',
         '<div class="workNotice">La actualización de credenciales estará disponible al conectar el acceso real de la plataforma.</div>');
       else return false;
+    }else if(r==='Asistente de cobranza'){
+      if(name==='Mis liquidaciones')c.innerHTML=liquidation(s);
+      else if(name==='Anticipo')c.innerHTML=advance(s);
+      else if(name==='Actualizar clave')c.innerHTML=panel('Actualizar clave','La cuenta la entrega administración.','<div class="workNotice">Disponible al conectar el acceso real.</div>');
+      else return false;
     }else if(admin()){
+      if(name==='Personal y presupuestos'){c.innerHTML=goals(s)+panel('Presupuesto de grupo','Supervisor Ricardo Morales · mes actual.','<form class="agentForm" data-group>'+field('Clientes objetivo del grupo','count','number',true)+field('Monto objetivo ($)','amount','number',true)+'<div class="full"><button class="btn primary">Guardar</button></div></form>');return true}
       if(name==='Liquidación de agentes')c.innerHTML=adminPayroll(s);
       else if(name==='Política de anticipos'&&r==='Administrador general')c.innerHTML=policy(s);
       else if(name==='Presupuestos de agentes')c.innerHTML=goals(s);
-      else if(name==='Captaciones'||name==='Captaciones agentes')c.innerHTML=panel('Establecimientos registrados','Seguimiento comercial por agente.',registered(s,true));
+      else if(name==='Captaciones'||name==='Captaciones agentes')c.innerHTML=panel('Captaciones de '+(sup.month||month()),'Quién captó cada establecimiento y su plazo.','<label class="monthPick">Mes<input type="month" data-supmonth value="'+(sup.month||month())+'"></label>'+table(['Establecimiento','Captado por','Registro','Plazo','Estado'],s.prospects.filter(p=>p.date.slice(0,7)===(sup.month||month())).map(p=>[esc(p.name),esc(p.agent),dateText(p.date),active(p)?remaining(p.until)+' días':'Liberado',esc(p.status)])))+capture();
       else if(name==='Historial de ventas'||name==='Presupuestos y comisiones')c.innerHTML=panel('Ventas de agentes','Ventas compartidas con supervisión y administración.',
         saleTable(s.sales,true)+s.sales.filter(x=>x.status==='Por confirmar').map(x=>'<div class="row"><b>'+esc(x.name)+'</b>'+button('Confirmar pago','confirmSale',x.id,'primary')+'</div>').join(''))+goals(s);
       else return false;
@@ -325,11 +334,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
           (n?panel(n,'Ventas pagadas y gestiones del periodo.',picker+'<h3>Establecimientos afiliados y pagados</h3>'+saleTable(sold(n,m))+'<h3>Gestiones</h3>'+table(['Establecimiento','Registro','Estado'],s.prospects.filter(p=>p.agent===n&&p.date.slice(0,7)===m).map(p=>[esc(p.name),dateText(p.date),esc(p.status)]))):'');
       }
       else if(name==='Estado de establecimiento')c.innerHTML=statusSearch()+panel('Captaciones del equipo','Quién registró cada establecimiento y en qué plazo se libera.',table(['Establecimiento','Captado por','Registro','Se libera en','Estado'],s.prospects.map(p=>[esc(p.name),esc(p.agent),dateText(p.date),active(p)?remaining(p.until)+' días':'Liberado',esc(p.status)])))+capture();
-      else if(name==='Metas')c.innerHTML=panel('Metas del mes','Clientes con plan pagado.',table(['Objetivo','Meta','Logrado','Avance'],[['Personal',SUPGOAL,mine.filter(p=>p.status==='Afiliado'&&p.date.slice(0,7)===month()).length],['Grupo',goal*TEAM.length,sold(null,month()).length]].map(x=>[x[0]+(x[0]==='Personal'?' (ejemplo)':''),x[1],x[2],pct(x[2],x[1])])));
+      else if(name==='Metas')c.innerHTML=panel('Metas del mes','Clientes con plan pagado.',table(['Objetivo','Meta','Logrado','Avance'],[['Personal',SUPGOAL,mine.filter(p=>p.status==='Afiliado'&&p.date.slice(0,7)===month()).length],['Grupo',(s.groupGoals?.[month()]||{count:30}).count,sold(null,month()).length]].map(x=>[x[0]+(x[0]==='Personal'?' (ejemplo)':''),x[1],x[2],pct(x[2],x[1])])));
       else if(name==='Mis liquidaciones')c.innerHTML=liquidation(s);
       else if(name==='Anticipo')c.innerHTML=advance(s);
       else if(name==='Actualizar clave')c.innerHTML=panel('Actualizar clave','La cuenta la entrega administración.','<div class="workNotice">El cambio de clave estará disponible al conectar el acceso real de la plataforma.</div>');
       else return false;
+      c.insertAdjacentHTML('afterbegin',groupBox(s));
     }else return false;
     updatePreview();return true;
   }
@@ -343,6 +353,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     if(a.name==='Administrador general')a.menu=['Resumen','Establecimientos','Acuerdos de venta','Reclamos y llamados','Captaciones agentes','Historial de ventas','Personal y roles','Presupuestos de agentes','Liquidación de agentes','Política de anticipos','Planes y precios','Portal público','Bitácora subadministrador'];
     if(a.name==='Subadministrador')a.menu=['Resumen','Establecimientos y recibos','Acuerdos de venta','Captaciones','Asistente cobranza','Clientes y Score','Reclamos y llamados','Historial de ventas','Personal y presupuestos','Presupuestos de agentes','Liquidación de agentes','Roles de pago y anticipos','Bitácora'];
     if(a.name==='Supervisor')a.menu=['Resumen','Equipo de agentes','Estado de establecimiento','Ventas del equipo','Metas','Mis liquidaciones','Anticipo','Actualizar clave'];
+    if(a.name==='Asistente de cobranza')a.menu=['Resumen','Clientes de establecimientos asignados','Gestiones','Reporte de actividad','Mis liquidaciones','Anticipo','Actualizar clave'];
+    if(a.name==='Administrador general'&&!a.menu.includes('Asistente cobranza'))a.menu.splice(4,0,'Asistente cobranza','Estatus comercial');
+    if(a.name==='Subadministrador')a.menu=a.menu.filter(x=>x!=='Bitácora'&&x!=='Presupuestos de agentes').map(x=>x==='Clientes y Score'?'Estatus comercial':x);
+    if(a.name==='Administrador general')a.menu=a.menu.map(x=>x==='Presupuestos de agentes'?'Personal y presupuestos':x);
     originalRender(a);addProfile(a);
     if(a.name==='Supervisor'){sup.agent=sup.month=null;render('Resumen')}
     if(a.name==='Vendedor')render('Resumen');
@@ -429,7 +443,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       const p=s.prospects.find(x=>norm(x.identity||x.ruc)===id&&active(x));
       if(p){showToast('Captación vigente · '+remaining(p.until)+' días restantes.');return}
       s.prospects.unshift({...d,id:uid(),agent:who(),date:date(),until:date(45),status:'En decisión'});
-      save(s);navigate(role()==='Supervisor'?'Estado de establecimiento':'Reclutamiento de cliente');showToast('Establecimiento registrado');return;
+      save(s);navigate(role()==='Supervisor'?'Estado de establecimiento':admin()?(role()==='Subadministrador'?'Captaciones':'Captaciones agentes'):'Reclutamiento de cliente');showToast('Establecimiento registrado');return;
     }
     if(kind==='advance'){
       const count=s.advances.filter(a=>a.agent===who()&&a.date.slice(0,7)===month()).length;
@@ -545,6 +559,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .dueBar{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px;margin-bottom:16px}.dueBar .dueCard{text-align:center;padding:14px 8px;border:2px solid transparent;border-radius:14px;color:#2b2200}.dueBar b{display:block;font-size:1.25rem}.dueBar small{font-weight:800;text-transform:uppercase;font-size:.72rem}
 .dueBar .late{background:#ffd3dc;border-color:#e0556f;color:#7a0d22}.dueBar .today{background:#ffec8a;border-color:#d9b500}.dueBar .soon{background:#ffd9ad;border-color:#f68b1f}.dueBar .future{background:#cdeeff;border-color:#4db5e8;color:#06384f}.dueBar .got{background:#c9f5dc;color:#08532d}.dueBar .sold{background:#b91c1c;color:#fff}.dueBar .all{background:#111827;color:#ffd35a}
 [data-step2] .agentForm label[hidden],.agentForm>[hidden],.check[hidden]{display:none!important}
+.btn.sent{background:#15803d;color:#fff}.shopLogo{max-width:180px;max-height:90px;display:block;margin-bottom:8px}
 
 </style><script>
 (() => {
@@ -860,6 +875,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     return sum===total&&total>0;
   }
   document.addEventListener('input',e=>{
+    const sent=e.target.closest('#nvForm')?.querySelector('.btn.sent');if(sent){sent.textContent='Enviar cotización';sent.classList.replace('sent','primary');sent.disabled=false;e.target.closest('#nvForm').querySelector('.visitMessage')?.remove()}
     if(e.target.id==='nvSearch'){const s=read(),q=e.target.value.trim().toLowerCase();document.getElementById('nvResult').innerHTML=findClient(s,q)}
     else if(e.target.closest('#nvForm'))recalc(['total','entry','count','frequency','start'].includes(e.target.name));
   });
@@ -869,14 +885,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     if(!recalc()){showToast('Las cuotas deben sumar el total');return}
     const s=read(),values=[...f.querySelectorAll('.payInput')].map(x=>Number(x.value));
     s.quotes.push({id:uid(),shop:merchantShop,product:f.product.value,entry:Number(f.entry.value)||0,dates:[...f.querySelectorAll('.nvDate')].map(x=>x.value),count:values.length,frequency:f.frequency.value,method:'Crédito directo',instrument:f.method.value,installment:values[0],values,status:'Enviada',date:day(),until:add(day(),7),visit:'',note:''});
-    save(s);showToast('Cotización enviada al cliente (demostración)');
+    save(s);const b=f.querySelector('.btn.primary,.btn.sent');b.textContent='✓ Cotización enviada';b.classList.replace('primary','sent');b.disabled=true;b.parentNode.insertAdjacentHTML('afterend','<div class="full visitMessage">Enviada a '+esc(CLIENT)+' el '+date(day())+'.</div>');showToast('Cotización enviada al cliente (demostración)');
   });
   document.addEventListener('click',e=>{
     if(e.target.id!=='nvPdf')return;const f=document.getElementById('nvForm');
     if(!f.reportValidity())return;if(f.client.value!==CLIENT){showToast('Elige un cliente vinculado de la lista');return}if(!recalc()){showToast('Las cuotas deben sumar el total');return}
     let p=document.getElementById('printSheet');if(!p){p=document.createElement('div');p.id='printSheet';document.body.appendChild(p)}
     const t=document.getElementById('nvRows').cloneNode(true);const live=document.querySelectorAll('#nvRows input');t.querySelectorAll('input').forEach((x,i)=>{const v=live[i];x.replaceWith(v.type==='date'?date(v.value):money(v.value))});
-    p.innerHTML='<h1>Cotización</h1><h2>'+esc(merchantShop)+'</h2><p>'+clientData(read())+'<br>Producto: '+esc(f.product.value)+'<br>Total: '+money(f.total.value)+' · '+esc(f.frequency.value)+' · '+esc(f.method.value)+'<br>Entrada: '+money(f.entry.value||0)+'<br>Fecha final: '+date(f.due.value)+'</p>'+t.innerHTML;
+    p.innerHTML=logoImg(read(),merchantShop)+'<h1>Cotización</h1><h2>'+esc(merchantShop)+'</h2><p>'+clientData(read())+'<br>Producto: '+esc(f.product.value)+'<br>Total: '+money(f.total.value)+' · '+esc(f.frequency.value)+' · '+esc(f.method.value)+'<br>Entrada: '+money(f.entry.value||0)+'<br>Fecha final: '+date(f.due.value)+'</p>'+t.innerHTML;
     window.print();
   });
   const tag=q=>{const t=q.paid>=q.amount?['Pagado','ok']:q.due<day()?['Vencido','late']:q.due===day()?['Hoy','today']:['Por vencer','next'];return '<span class="est '+t[1]+'">'+t[0]+'</span>'};
@@ -889,7 +905,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     const b=e.target.closest('[data-stmt]');if(!b)return;const s=read(),a=b.dataset.stmt,c=s.credits.find(x=>String(x.id)===b.dataset.id);if(!c)return;
     if(a==='view'||a==='edit'){modal('Estado de cuenta',statement(c,a==='edit')+'<div class="workActions">'+(a==='edit'?'<button type="button" class="btn primary" data-stmt="save" data-id="'+esc(c.id)+'">Guardar cambios</button>':'<button type="button" class="btn primary" data-stmt="pdf" data-id="'+esc(c.id)+'">Descargar PDF</button>')+'<button type="button" class="btn soft" data-stmt="close" data-id="'+esc(c.id)+'">Cerrar</button></div>');return}
     if(a==='close'){b.closest('.clientModal').remove();return}
-    if(a==='pdf'){let p=document.getElementById('printSheet');if(!p){p=document.createElement('div');p.id='printSheet';document.body.appendChild(p)}p.innerHTML=statement(c,false);window.print();return}
+    if(a==='pdf'){let p=document.getElementById('printSheet');if(!p){p=document.createElement('div');p.id='printSheet';document.body.appendChild(p)}p.innerHTML=logoImg(s,c.shop)+statement(c,false);window.print();return}
     const rows=[...b.closest('.clientModal').querySelectorAll('.cuota')].map(r=>({due:r.querySelector('[data-k=due]').value,amount:cents(r.querySelector('[data-k=amount]').value),paid:cents(r.querySelector('[data-k=paid]').value)}));
     if(rows.some(r=>!r.due||r.amount<0||r.paid<0||r.paid>r.amount)){showToast('Revisa fechas y valores: el abono no puede superar la cuota');return}
     if(rows.reduce((t,r)=>t+r.amount,0)!==cents(c.total)){showToast('Las cuotas deben seguir sumando '+money(c.total));return}
@@ -921,12 +937,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
       if(info.plan!=='Empresarial')return panel('Reporte de cobranza','Disponible solo para el plan Empresarial.','');
       const sent=(s.collections||[]).filter(r=>r.shop===shop);
       return panel('Enviar clientes a cobranza','Marca las deudas que quieres que gestionemos.',open.length?'<form data-shopform="collect">'+open.map(c=>'<label class="row"><span><input type="checkbox" name="credit" value="'+esc(c.id)+'"'+(sent.some(r=>r.credit===String(c.id))?' disabled':'')+'> '+esc(CLIENT)+' · '+esc(c.product)+'</span><b>'+money(balance(c))+'</b>'+pill(installments(c).some(q=>q.label==='Vencida')?'Vencida':'Por cobrar')+'</label>').join('')+'<div class="workActions"><button class="btn primary">Enviar a administración</button></div></form>':'<p>No hay saldos pendientes.</p>')+
-        panel('Seguimiento de cobranza','Lo que reporte el asistente asignado.',sent.map(r=>'<div class="row"><span>Enviado el '+date(r.date)+'</span>'+pill('Pendiente de asignar','goldpill')+'</div>').join('')+'<p>Aún no hay llamadas registradas.</p>');
+        panel('Seguimiento de cobranza','Lo que reporte el asistente asignado.',sent.map(r=>'<div class="row"><span>Enviado el '+date(r.date)+'</span>'+pill(r.aide?'Asignado a '+r.aide:'Pendiente de asignar','goldpill')+'</div>'+callList(r)).join(''));
     }
     if(name==='Plan, recibos y perfil'){
       const own=s.shopProfiles?.[shop]?.own||{};
       const f=(label,k,v,req)=>field(label,k,'text',v||'',req?'required':'');
-      return panel('Perfil del establecimiento','Plan actual: '+info.plan+'. El representante solo lo verá la administración.','<form class="agentForm" data-shopform="profile">'+f('Nombre del establecimiento','name',own.name||shop,1)+f('Razón social','legalName',info.legalName,1)+f('RUC','ruc',info.ruc,1)+f('Representante o encargado','contact',own.contact,1)+f('Teléfono','phone',info.phone,1)+f('Dirección','address',info.address,1)+f('Página web','web',info.web)+f('Redes sociales','social',info.social)+f('Ubicación GPS','gps',info.gps)+'<div class="full">'+box(legalText(s,'shop',shop))+'<label class="check"><input type="checkbox" required> Acepto este acuerdo.</label></div><div class="full workActions"><button class="btn primary">Guardar perfil</button><button type="button" class="btn soft" data-gps>Usar mi ubicación</button></div></form>')+panel('Recibos','Los envía la administración cuando registra tu pago.','<p>Aún no tienes recibos.</p>');
+      return panel('Perfil del establecimiento','Plan actual: '+info.plan+'. El representante solo lo verá la administración.','<form class="agentForm" data-shopform="profile">'+f('Nombre del establecimiento','name',own.name||shop,1)+f('Razón social','legalName',info.legalName,1)+f('RUC','ruc',info.ruc,1)+f('Representante o encargado','contact',own.contact,1)+f('Teléfono','phone',info.phone,1)+f('Dirección','address',info.address,1)+f('Página web','web',info.web)+f('Redes sociales','social',info.social)+f('Ubicación GPS','gps',info.gps)+'<label class="full">Logo del negocio (para impresos)<input type="file" accept="image/*" data-logo></label><div class="full">'+logoImg(s,shop)+'</div><div class="full">'+box(legalText(s,'shop',shop))+'<label class="check"><input type="checkbox" required> Acepto este acuerdo.</label></div><div class="full workActions"><button class="btn primary">Guardar perfil</button><button type="button" class="btn soft" data-gps>Usar mi ubicación</button></div></form>')+panel('Recibos','Los envía la administración cuando registra tu pago.','<p>Aún no tienes recibos.</p>');
     }
     return null;
   }
@@ -1011,7 +1027,39 @@ shop:['Acuerdo del establecimiento',`{nombre_comercial}, con RUC {ruc}, se compr
     if(!e.target.matches('[data-client-form="quote"]'))return;const s=read(),d=new FormData(e.target);
     [...EXTRA.map(x=>x[0]),'gps'].forEach(k=>{if(d.get(k))s.profile[k]=d.get(k)});save(s);
   },true);
+  const logoImg=(s,shop)=>s.logos?.[shop]?'<img class="shopLogo" alt="Logo" src="'+s.logos[shop]+'">':'';
+  document.addEventListener('change',e=>{if(!e.target.matches('[data-logo]')||!e.target.files[0])return;const img=new Image(),url=URL.createObjectURL(e.target.files[0]);img.onload=()=>{const k=Math.min(1,240/img.width,120/img.height),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);const s=read();(s.logos=s.logos||{})[merchantShop]=c.toDataURL('image/png');save(s);URL.revokeObjectURL(url);navigate('Plan, recibos y perfil')};img.src=url});
+  // Circuito de cobranza
+  const AIDES=['Daniela Torres'],monthNow=()=>day().slice(0,7);let cobMonth='';
+  const cobRows=s=>(s.collections||[]).filter(r=>r.date.slice(0,7)===(cobMonth||monthNow())).map(r=>({r,c:s.credits.find(c=>String(c.id)===r.credit)})).filter(x=>x.c);
+  const cobPick=()=>'<label class="monthPick">Mes en curso<input type="month" data-cobmonth value="'+(cobMonth||monthNow())+'"></label>';
+  const callList=r=>(r.calls||[]).map(k=>'<div class="row"><span>'+date(k.date)+' '+k.time+' · '+esc(k.answer)+'</span><span>'+esc(k.note)+'</span></div>').join('')||'<p>Sin llamadas registradas.</p>';
+  const byShop=l=>[...new Set(l.map(x=>x.r.shop))].map(shop=>[shop,l.filter(x=>x.r.shop===shop)]);
+  const plan=c=>installments(c).map(q=>'<div class="row"><span>Cuota '+(q.i+1)+' · '+date(q.due)+' · '+money(q.amount-q.paid)+'</span>'+tag(q)+'</div>').join('');
+  const btnCob=(a,id,t,done)=>'<button type="button" class="btn '+(done?'sent':'primary')+'" data-cob="'+a+'" data-id="'+esc(id)+'">'+(done?'✓ ':'')+t+'</button>';
+  const report=(s,shop,l)=>logoImg(s,shop)+'<h2>Reporte de cobranza · '+esc(shop)+'</h2><p>Mes '+(cobMonth||monthNow())+'</p>'+l.map(x=>'<h3>'+esc(CLIENT)+' · '+esc(x.c.product)+' · Saldo '+money(balance(x.c))+'</h3>'+callList(x.r)).join('');
+  function cobView(name){
+    const s=read(),who=activeAccount.name,aide=who==='Asistente de cobranza',boss=['Administrador general','Subadministrador'].includes(who);
+    let l=cobRows(s);if(aide)l=l.filter(x=>x.r.aide===activeAccount.person);
+    const shops=(title,body)=>panel(title,'',cobPick()+(byShop(l).map(([shop,rows])=>'<details class="clientCredit"><summary><b>'+esc(shop)+'</b> · '+rows.length+' enviados</summary>'+rows.map(body).join('')+'</details>').join('')||'<p>No hay clientes en este mes.</p>'));
+    const reports=()=>panel('Reporte de actividad','Consolidado por establecimiento.',cobPick()+(byShop(l).map(([shop,rows])=>'<div class="clientCredit">'+report(s,shop,rows)+'<div class="workActions">'+btnCob('pdf',shop,'Descargar PDF')+(aide?btnCob('send',shop,s.reports?.[shop+(cobMonth||monthNow())]?'Enviado':'Enviar al establecimiento',s.reports?.[shop+(cobMonth||monthNow())]):'')+'</div></div>').join('')||'<p>Sin actividad en este mes.</p>'));
+    if(boss&&name==='Asistente cobranza')return shops('Cobranzas recibidas',x=>'<div class="row"><span>'+esc(CLIENT)+' · '+money(balance(x.c))+'</span>'+AIDES.map(a=>btnCob('assign',x.r.credit,x.r.aide?'Asignado a '+a:'Asignar a '+a,x.r.aide)).join('')+'</div>')+reports();
+    if(!aide)return null;
+    if(name==='Clientes de establecimientos asignados')return shops('Clientes de establecimientos asignados',x=>'<div class="row"><b>'+esc(CLIENT)+'</b><span>Cédula '+esc(s.profile.id)+' · '+esc(s.profile.phone)+' · '+esc(s.profile.address)+'</span></div>'+plan(x.c));
+    if(name==='Gestiones')return shops('Gestiones del mes',x=>'<h3>'+esc(CLIENT)+' · '+esc(s.profile.phone)+'</h3>'+callList(x.r)+'<form class="agentForm" data-call="'+esc(x.r.credit)+'"><label>Respuesta<select name="answer"><option>Contestó</option><option>No contestó</option><option>Prometió pago</option></select></label>'+field('Observación','note','text','','required')+'<div class="full"><button class="btn primary">Registrar llamada</button></div></form>');
+    if(name==='Reporte de actividad')return reports();
+    return null;
+  }
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-cob]');if(!b)return;const s=read(),a=b.dataset.cob,id=b.dataset.id,m=cobMonth||monthNow();
+    if(a==='pdf'){let p=document.getElementById('printSheet');if(!p){p=document.createElement('div');p.id='printSheet';document.body.appendChild(p)}p.innerHTML=report(s,id,cobRows(s).filter(x=>x.r.shop===id&&(activeAccount.name!=='Asistente de cobranza'||x.r.aide===activeAccount.person)));window.print();return}
+    if(a==='assign')s.collections.find(r=>r.credit===id).aide=AIDES[0];else(s.reports=s.reports||{})[id+m]=day();
+    save(s);navigate(document.querySelector('#sideItems button.active').textContent);
+  });
+  document.addEventListener('submit',e=>{const f=e.target;if(!f.dataset.call)return;e.preventDefault();const s=read(),r=s.collections.find(r=>r.credit===f.dataset.call),d=Object.fromEntries(new FormData(f));(r.calls=r.calls||[]).push({...d,date:day(),time:new Date().toTimeString().slice(0,5)});save(s);navigate('Gestiones')});
+  document.addEventListener('change',e=>{if(e.target.matches('[data-cobmonth]')){cobMonth=e.target.value;navigate(document.querySelector('#sideItems button.active').textContent)}});
   function navigate(name){
+    const cv=cobView(name);if(cv!==null){document.getElementById('dashContent').innerHTML=cv;document.querySelectorAll('#sideItems button').forEach(x=>x.classList.toggle('active',x.textContent===name));return true}
     if(name==='Textos legales'&&activeAccount?.name==='Administrador general'){showAdmin();document.querySelectorAll('#sideItems button').forEach(x=>x.classList.toggle('active',x.textContent===name));return true}
     
     const r=activeAccount?.name,s=read();let html=null;

@@ -79,3 +79,4 @@
 .dueBar{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px;margin-bottom:16px}.dueBar .dueCard{text-align:center;padding:14px 8px;border:2px solid transparent;border-radius:14px;color:#2b2200}.dueBar b{display:block;font-size:1.25rem}.dueBar small{font-weight:800;text-transform:uppercase;font-size:.72rem}
 .dueBar .late{background:#ffd3dc;border-color:#e0556f;color:#7a0d22}.dueBar .today{background:#ffec8a;border-color:#d9b500}.dueBar .soon{background:#ffd9ad;border-color:#f68b1f}.dueBar .future{background:#cdeeff;border-color:#4db5e8;color:#06384f}.dueBar .got{background:#c9f5dc;color:#08532d}.dueBar .sold{background:#b91c1c;color:#fff}.dueBar .all{background:#111827;color:#ffd35a}
 [data-step2] .agentForm label[hidden],.agentForm>[hidden],.check[hidden]{display:none!important}
+.btn.sent{background:#15803d;color:#fff}.shopLogo{max-width:180px;max-height:90px;display:block;margin-bottom:8px}

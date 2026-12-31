@@ -160,9 +160,12 @@
       '<label>Monto objetivo ($)<input name="amount" type="number" min="0" step="0.01" value="'+esc(g.amount)+'" required></label><div class="full"><button class="btn primary">Guardar presupuesto</button></div></form>');
   }
   const TEAM=['Jorge Salgado','Andrea Villacís','Pedro Cedeño'],SUPGOAL=3,sup={};
-  const who=()=>role()==='Supervisor'?activeAccount.person:AGENT;
+  const who=()=>role()==='Vendedor'?AGENT:activeAccount.person;
   document.addEventListener('click',e=>{const b=e.target.closest('[data-supagent]');if(b){sup.agent=b.dataset.supagent;render('Equipo de agentes')}});
   document.addEventListener('change',e=>{if(e.target.matches('[data-supmonth]')){sup.month=e.target.value;render(document.querySelector('#sideItems button.active')?.textContent||'Resumen')}});
+  function groupBox(s){const m=month(),g=s.groupGoals?.[m]||{count:30,amount:3600},l=s.sales.filter(x=>TEAM.includes(x.agent)&&x.status==='Pago confirmado'&&x.plan!=='Gratuito'&&x.date.slice(0,7)===m),total=l.reduce((n,x)=>n+Number(s.plans[x.plan]||0),0),p=Math.round(l.length*100/g.count);
+    return '<section class="goalPanel"><div><span class="workEyebrow">Presupuesto mensual del grupo</span><h2>Mi cumplimiento: '+p+'%</h2><p>'+l.length+' de '+g.count+' clientes · Monto $'+total.toFixed(2)+' de $'+Number(g.amount).toFixed(2)+'</p></div></section>'}
+  document.addEventListener('submit',e=>{if(!e.target.matches('[data-group]'))return;e.preventDefault();const s=read(),d=Object.fromEntries(new FormData(e.target));(s.groupGoals=s.groupGoals||{})[month()]={count:Math.max(1,Number(d.count)),amount:Number(d.amount)};save(s);showToast('Presupuesto de grupo guardado')});
   function render(name){
     const s=read(),r=role(),c=document.getElementById('dashContent');
     if(r==='Vendedor'){
@@ -175,11 +178,17 @@
       else if(name==='Actualizar clave')c.innerHTML=panel('Actualizar clave','La cuenta la entrega administración.',
         '<div class="workNotice">La actualización de credenciales estará disponible al conectar el acceso real de la plataforma.</div>');
       else return false;
+    }else if(r==='Asistente de cobranza'){
+      if(name==='Mis liquidaciones')c.innerHTML=liquidation(s);
+      else if(name==='Anticipo')c.innerHTML=advance(s);
+      else if(name==='Actualizar clave')c.innerHTML=panel('Actualizar clave','La cuenta la entrega administración.','<div class="workNotice">Disponible al conectar el acceso real.</div>');
+      else return false;
     }else if(admin()){
+      if(name==='Personal y presupuestos'){c.innerHTML=goals(s)+panel('Presupuesto de grupo','Supervisor Ricardo Morales · mes actual.','<form class="agentForm" data-group>'+field('Clientes objetivo del grupo','count','number',true)+field('Monto objetivo ($)','amount','number',true)+'<div class="full"><button class="btn primary">Guardar</button></div></form>');return true}
       if(name==='Liquidación de agentes')c.innerHTML=adminPayroll(s);
       else if(name==='Política de anticipos'&&r==='Administrador general')c.innerHTML=policy(s);
       else if(name==='Presupuestos de agentes')c.innerHTML=goals(s);
-      else if(name==='Captaciones'||name==='Captaciones agentes')c.innerHTML=panel('Establecimientos registrados','Seguimiento comercial por agente.',registered(s,true));
+      else if(name==='Captaciones'||name==='Captaciones agentes')c.innerHTML=panel('Captaciones de '+(sup.month||month()),'Quién captó cada establecimiento y su plazo.','<label class="monthPick">Mes<input type="month" data-supmonth value="'+(sup.month||month())+'"></label>'+table(['Establecimiento','Captado por','Registro','Plazo','Estado'],s.prospects.filter(p=>p.date.slice(0,7)===(sup.month||month())).map(p=>[esc(p.name),esc(p.agent),dateText(p.date),active(p)?remaining(p.until)+' días':'Liberado',esc(p.status)])))+capture();
       else if(name==='Historial de ventas'||name==='Presupuestos y comisiones')c.innerHTML=panel('Ventas de agentes','Ventas compartidas con supervisión y administración.',
         saleTable(s.sales,true)+s.sales.filter(x=>x.status==='Por confirmar').map(x=>'<div class="row"><b>'+esc(x.name)+'</b>'+button('Confirmar pago','confirmSale',x.id,'primary')+'</div>').join(''))+goals(s);
       else return false;
@@ -193,11 +202,12 @@
           (n?panel(n,'Ventas pagadas y gestiones del periodo.',picker+'<h3>Establecimientos afiliados y pagados</h3>'+saleTable(sold(n,m))+'<h3>Gestiones</h3>'+table(['Establecimiento','Registro','Estado'],s.prospects.filter(p=>p.agent===n&&p.date.slice(0,7)===m).map(p=>[esc(p.name),dateText(p.date),esc(p.status)]))):'');
       }
       else if(name==='Estado de establecimiento')c.innerHTML=statusSearch()+panel('Captaciones del equipo','Quién registró cada establecimiento y en qué plazo se libera.',table(['Establecimiento','Captado por','Registro','Se libera en','Estado'],s.prospects.map(p=>[esc(p.name),esc(p.agent),dateText(p.date),active(p)?remaining(p.until)+' días':'Liberado',esc(p.status)])))+capture();
-      else if(name==='Metas')c.innerHTML=panel('Metas del mes','Clientes con plan pagado.',table(['Objetivo','Meta','Logrado','Avance'],[['Personal',SUPGOAL,mine.filter(p=>p.status==='Afiliado'&&p.date.slice(0,7)===month()).length],['Grupo',goal*TEAM.length,sold(null,month()).length]].map(x=>[x[0]+(x[0]==='Personal'?' (ejemplo)':''),x[1],x[2],pct(x[2],x[1])])));
+      else if(name==='Metas')c.innerHTML=panel('Metas del mes','Clientes con plan pagado.',table(['Objetivo','Meta','Logrado','Avance'],[['Personal',SUPGOAL,mine.filter(p=>p.status==='Afiliado'&&p.date.slice(0,7)===month()).length],['Grupo',(s.groupGoals?.[month()]||{count:30}).count,sold(null,month()).length]].map(x=>[x[0]+(x[0]==='Personal'?' (ejemplo)':''),x[1],x[2],pct(x[2],x[1])])));
       else if(name==='Mis liquidaciones')c.innerHTML=liquidation(s);
       else if(name==='Anticipo')c.innerHTML=advance(s);
       else if(name==='Actualizar clave')c.innerHTML=panel('Actualizar clave','La cuenta la entrega administración.','<div class="workNotice">El cambio de clave estará disponible al conectar el acceso real de la plataforma.</div>');
       else return false;
+      c.insertAdjacentHTML('afterbegin',groupBox(s));
     }else return false;
     updatePreview();return true;
   }
@@ -211,6 +221,10 @@
     if(a.name==='Administrador general')a.menu=['Resumen','Establecimientos','Acuerdos de venta','Reclamos y llamados','Captaciones agentes','Historial de ventas','Personal y roles','Presupuestos de agentes','Liquidación de agentes','Política de anticipos','Planes y precios','Portal público','Bitácora subadministrador'];
     if(a.name==='Subadministrador')a.menu=['Resumen','Establecimientos y recibos','Acuerdos de venta','Captaciones','Asistente cobranza','Clientes y Score','Reclamos y llamados','Historial de ventas','Personal y presupuestos','Presupuestos de agentes','Liquidación de agentes','Roles de pago y anticipos','Bitácora'];
     if(a.name==='Supervisor')a.menu=['Resumen','Equipo de agentes','Estado de establecimiento','Ventas del equipo','Metas','Mis liquidaciones','Anticipo','Actualizar clave'];
+    if(a.name==='Asistente de cobranza')a.menu=['Resumen','Clientes de establecimientos asignados','Gestiones','Reporte de actividad','Mis liquidaciones','Anticipo','Actualizar clave'];
+    if(a.name==='Administrador general'&&!a.menu.includes('Asistente cobranza'))a.menu.splice(4,0,'Asistente cobranza','Estatus comercial');
+    if(a.name==='Subadministrador')a.menu=a.menu.filter(x=>x!=='Bitácora'&&x!=='Presupuestos de agentes').map(x=>x==='Clientes y Score'?'Estatus comercial':x);
+    if(a.name==='Administrador general')a.menu=a.menu.map(x=>x==='Presupuestos de agentes'?'Personal y presupuestos':x);
     originalRender(a);addProfile(a);
     if(a.name==='Supervisor'){sup.agent=sup.month=null;render('Resumen')}
     if(a.name==='Vendedor')render('Resumen');
@@ -297,7 +311,7 @@
       const p=s.prospects.find(x=>norm(x.identity||x.ruc)===id&&active(x));
       if(p){showToast('Captación vigente · '+remaining(p.until)+' días restantes.');return}
       s.prospects.unshift({...d,id:uid(),agent:who(),date:date(),until:date(45),status:'En decisión'});
-      save(s);navigate(role()==='Supervisor'?'Estado de establecimiento':'Reclutamiento de cliente');showToast('Establecimiento registrado');return;
+      save(s);navigate(role()==='Supervisor'?'Estado de establecimiento':admin()?(role()==='Subadministrador'?'Captaciones':'Captaciones agentes'):'Reclutamiento de cliente');showToast('Establecimiento registrado');return;
     }
     if(kind==='advance'){
       const count=s.advances.filter(a=>a.agent===who()&&a.date.slice(0,7)===month()).length;
