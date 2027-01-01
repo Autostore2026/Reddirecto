@@ -81,3 +81,8 @@ html.dark img{filter:invert(1) hue-rotate(180deg)}
 @keyframes xv{from{transform:translateX(-3px)}to{transform:translateX(3px);opacity:.75}}
 @media(prefers-reduced-motion:reduce){#xalert{animation:none}}
 .xbox select,.xbox input[type=month]{display:block;width:100%;padding:10px;border:1px solid #ccd;border-radius:9px;font:inherit}.xbad{color:#c9272c}.xwarn{color:#b7791f}.xgood{color:#13856d}
+#xads{max-width:1100px;margin:12px auto;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fff}
+#xads>div{display:flex;gap:12px;overflow-x:auto;padding-top:10px}
+#xads button{flex:0 0 190px;text-align:left;border:1px solid var(--line);border-radius:12px;background:#fff;color:#111;padding:8px;cursor:pointer}
+#xads button>*{display:block;width:100%}#xads img,#xads .clientProductArt{height:100px;object-fit:cover}
+.capTotal{font-size:22px;font-weight:800}

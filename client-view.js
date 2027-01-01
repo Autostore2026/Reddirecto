@@ -155,6 +155,11 @@
     {id:'p3',name:'Cafetera compacta',shop:'Comercial El Ahorro',price:120,icon:'☕',desc:'Cafetera para uso doméstico.'},
     {id:'p4',name:'Taladro inalámbrico',shop:'Ferretería Central',price:95,icon:'◇',desc:'Taladro para trabajos de hogar.'}
   ];
+  function ads(){document.getElementById('xads')?.remove();const w=document.querySelector('.dashWrap');if(!w||!/Cliente|Comprador/.test(activeAccount?.name||''))return;
+    let s={};try{s=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+    const l=productsFor(s).filter(p=>!p.archived&&shopList.find(x=>x.name===p.shop)?.plan!=='Gratuito');if(!l.length)return;
+    (w.previousElementSibling||w).insertAdjacentHTML('beforebegin','<section id="xads" aria-label="Publicidad de establecimientos"><b>Publicidad de establecimientos · desliza →</b><div>'+l.map(p=>'<button type="button" data-client-action="quote" data-id="'+esc(p.id)+'">'+productArt(p)+'<strong>'+esc(p.name)+'</strong><small>'+esc(p.shop)+' · '+money(p.price)+'</small></button>').join('')+'</div></section>')}
+  new MutationObserver(ads).observe(document.getElementById('dashContent'),{childList:true});
   function productsFor(s){return [...products,...(s.gallery||[])].map(p=>({...p,archived:(s.archivedProducts||[]).includes(p.id)}))}
   function productArt(p){return p.image?'<img class="catalogPhoto" src="'+esc(p.image)+'" alt="'+esc(p.name)+'">':'<div class="clientProductArt">'+esc(p.icon||'◇')+'</div>'}
   function catalogue(s){return panel('Buscador de artículos y ofertas','Explora productos publicados por establecimientos con planes pagados.',

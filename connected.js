@@ -88,7 +88,7 @@
   }
   function capture(){
     return panel('Captación de establecimiento','Registra un establecimiento prospecto. La protección comercial dura 45 días.',
-      '<form class="agentForm" data-work-form="capture">'+'<label class="full">Observación de la gestión<textarea name="note" rows="3" required></textarea></label>'+
+      '<form class="agentForm" data-work-form="capture">'+
       field('Nombre del establecimiento','name','text',true)+field('RUC o cédula','identity','text',true)+
       field('Dirección','address','text',true)+field('Teléfono','phone','tel',true)+
       field('Persona de contacto','contact','text',true)+
@@ -167,7 +167,8 @@
   function groupBox(s){const m=month(),g=s.groupGoals?.[m]||{count:30,amount:3600},l=s.sales.filter(x=>TEAM.includes(x.agent)&&x.status==='Pago confirmado'&&x.plan!=='Gratuito'&&x.date.slice(0,7)===m),total=l.reduce((n,x)=>n+Number(s.plans[x.plan]||0),0),p=Math.round(l.length*100/g.count);
     return '<section class="goalPanel"><div class="goalHeading"><span class="workEyebrow">Presupuesto mensual del grupo</span><h2>Mi cumplimiento</h2><p>Periodo '+m+' · Planes pagados</p></div><div class="goalBody"><div class="goalRing" style="--progress:'+Math.min(100,p)+'%"><div><b>'+p+'%</b><small>cumplido</small></div></div><div class="goalText"><b>'+l.length+' de '+g.count+' clientes</b><span>'+Math.max(0,g.count-l.length)+' para alcanzar la meta</span></div><div class="goalAmount">Monto de planes <b>$'+total.toFixed(2)+'</b> de $'+Number(g.amount).toFixed(2)+'</div></div></section>'}
   document.addEventListener('submit',e=>{if(!e.target.matches('[data-group]'))return;e.preventDefault();const s=read(),d=Object.fromEntries(new FormData(e.target));(s.groupGoals=s.groupGoals||{})[month()]={count:Math.max(1,Number(d.count)),amount:Number(d.amount)};save(s);showToast('Presupuesto de grupo guardado')});
-  function gestiones(p){return [['Observación',p.note||'Sin observación registrada'],['Plan de interés',p.plan],['Decisión',p.status]].map(([k,v])=>'<div class="row"><b>'+k+'</b><span>'+esc(v||'—')+'</span></div>').join('')}
+  function fold(p){return '<details class="fold"'+(sup.open==p.id?' open':'')+'><summary><b>'+esc(p.name)+'</b><span>'+dateText(p.date)+' · '+esc(p.status)+'</span></summary>'+[['RUC o cédula',p.ruc],['Dirección',p.address],['Teléfono',p.phone],['Contacto',p.contact],['GPS',p.gps]].map(([k,v])=>'<div class="row"><b>'+k+'</b><span>'+esc(v||'—')+'</span></div>').join('')+(p.gps?'<a class="btn soft" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(p.gps)+'">📍 Ver ubicación en el mapa</a>':'')+gestiones(p)+'</details>'}
+  function gestiones(p){return [['Observación',p.note||p.note||'Sin observación registrada'],['Plan de interés',p.plan],['Decisión',p.status]].map(([k,v])=>'<div class="row"><b>'+k+'</b><span>'+esc(v||'—')+'</span></div>').join('')}
   try{if(!localStorage.getItem(KEY))localStorage.setItem(KEY,JSON.stringify(read()))}catch(e){}
   function render(name){
     const s=read(),r=role(),c=document.getElementById('dashContent');
@@ -191,7 +192,7 @@
       if(name==='Liquidación de agentes')c.innerHTML=adminPayroll(s);
       else if(name==='Política de anticipos'&&r==='Administrador general')c.innerHTML=policy(s);
       else if(name==='Presupuestos de agentes')c.innerHTML=goals(s);
-      else if(name==='Captaciones'||name==='Captaciones agentes')c.innerHTML=panel('Captaciones de '+(sup.month||month()),'Quién captó cada establecimiento y su plazo.','<label class="monthPick">Mes<input type="month" data-supmonth value="'+(sup.month||month())+'"></label>'+table(['Establecimiento','Captado por','Registro','Plazo','Estado'],s.prospects.filter(p=>p.date.slice(0,7)===(sup.month||month())).map(p=>[esc(p.name),esc(p.agent),dateText(p.date),active(p)?remaining(p.until)+' días':'Liberado',esc(p.status)])));
+      else if(name==='Captaciones'||name==='Captaciones agentes')c.innerHTML=panel('Captaciones de '+(sup.month||month()),'Quién captó cada establecimiento y su plazo.','<label class="monthPick">Mes<input type="month" data-supmonth value="'+(sup.month||month())+'"></label>'+table(['Establecimiento','Captado por','Registro','Plazo','Estado'],s.prospects.filter(p=>p.date.slice(0,7)===(sup.month||month())).map(p=>[esc(p.name),esc(p.agent),dateText(p.date),active(p)?remaining(p.until)+' días':'Liberado',esc(p.status)])))+capture();
       else if(name==='Historial de ventas'||name==='Presupuestos y comisiones')c.innerHTML=panel('Ventas de agentes','Ventas compartidas con supervisión y administración.',
         saleTable(s.sales,true)+s.sales.filter(x=>x.status==='Por confirmar').map(x=>'<div class="row"><b>'+esc(x.name)+'</b>'+button('Confirmar pago','confirmSale',x.id,'primary')+'</div>').join(''));
       else return false;
@@ -202,11 +203,12 @@
       else if(name==='Equipo de agentes'){
         const n=sup.agent;
         c.innerHTML=panel('Equipo de agentes','Pulsa un nombre para ver su trabajo. Porcentaje del mes actual.',TEAM.map(t=>'<div class="row"><button type="button" class="btn '+(t===n?'primary':'soft')+'" data-supagent="'+esc(t)+'">'+esc(t)+'</button>'+pill(pct(sold(t,month()).length,goal)+' del mes')+'</div>').join(''))+
-          (n?panel(n,'Ventas pagadas y gestiones del periodo.',picker+agentGoal(n,sold(n,m).length,(s.goals[m]||{count:10}).count)+'<h3>Establecimientos afiliados y pagados</h3>'+saleTable(sold(n,m))+'<h3>Establecimientos captados en el mes</h3>'+(s.prospects.filter(p=>p.agent===n&&p.date.slice(0,7)===m).map(p=>'<details class="fold"'+(sup.open==p.id?' open':'')+'><summary><b>'+esc(p.name)+'</b><span>'+dateText(p.date)+' · '+esc(p.status)+'</span></summary>'+[['RUC o cédula',p.ruc],['Dirección',p.address],['Teléfono',p.phone],['Contacto',p.contact],['GPS',p.gps]].map(([k,v])=>'<div class="row"><b>'+k+'</b><span>'+esc(v||'—')+'</span></div>').join('')+(p.gps?'<a class="btn soft" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(p.gps)+'">📍 Ver ubicación en el mapa</a>':'')+gestiones(p)+'</details>').join('')||'<p>Sin captaciones en este mes.</p>')):'');
+          (n?panel(n,'Ventas pagadas y gestiones del periodo.',picker+agentGoal(n,sold(n,m).length,(s.goals[m]||{count:10}).count)+'<h3>Establecimientos afiliados y pagados</h3>'+saleTable(sold(n,m))+'<h3>Establecimientos captados en el mes</h3>'+(s.prospects.filter(p=>p.agent===n&&p.date.slice(0,7)===m).map(fold).join('')||'<p>Sin captaciones en este mes.</p>')):'');
       }
       else if(name==='Estado de establecimiento')c.innerHTML=statusSearch();
       else if(name==='Captación de establecimiento')c.innerHTML=capture();
-      else if(name==='Captaciones del equipo')c.innerHTML=panel('Captaciones del equipo · '+(sup.month||month()),'Cambia el mes para ver el historial.','<label class="monthPick">Mes<input type="month" data-supmonth value="'+(sup.month||month())+'"></label>'+table(['Establecimiento','Captado por','Registro','Se libera en','Estado'],s.prospects.filter(p=>p.date.slice(0,7)===(sup.month||month())).map(p=>[esc(p.name),esc(p.agent),dateText(p.date),active(p)?remaining(p.until)+' días':'Liberado',esc(p.status)])))+capture();
+      else if(name==='Captaciones del equipo'){const m=sup.month||month(),of=n=>s.prospects.filter(p=>p.agent===n&&p.date.slice(0,7)===m);
+        c.innerHTML=panel('Captaciones del equipo · '+m,'Pulsa el nombre de un agente para ver sus establecimientos.','<label class="monthPick">Mes<input type="month" data-supmonth value="'+m+'"></label><div class="row"><b>Total del equipo</b><span class="capTotal">'+TEAM.reduce((t,n)=>t+of(n).length,0)+'</span></div>'+TEAM.map(n=>'<details class="capAgent"><summary class="row"><b>'+esc(n)+'</b><span>'+of(n).length+' captaciones</span></summary>'+(of(n).map(fold).join('')||'<p>Sin captaciones en este mes.</p>')+'</details>').join(''));}
       else if(name==='Metas')c.innerHTML=panel('Metas del mes','Clientes con plan pagado.',table(['Objetivo','Meta','Logrado','Avance'],[['Personal',SUPGOAL,mine.filter(p=>p.status==='Afiliado'&&p.date.slice(0,7)===month()).length],['Grupo',(s.groupGoals?.[month()]||{count:30}).count,sold(null,month()).length]].map(x=>[x[0]+(x[0]==='Personal'?' (ejemplo)':''),x[1],x[2],pct(x[2],x[1])])));
       else if(name==='Mis liquidaciones')c.innerHTML=liquidation(s);
       else if(name==='Anticipo')c.innerHTML=advance(s);
