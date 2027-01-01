@@ -143,6 +143,10 @@ html.dark{filter:invert(.92) hue-rotate(180deg);background:#fff}
 html.dark img{filter:invert(1) hue-rotate(180deg)}
 #themeBtn{position:fixed;right:12px;bottom:12px;z-index:9999;border:1px solid #888;border-radius:99px;background:#fff;color:#111;padding:10px 14px;cursor:pointer}
 .mainDash h3{background:#171923;color:#fff;padding:10px 12px;border-radius:8px}.xbox{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}.xbox>label{display:block;margin:8px 0}.btn.xok{background:#13856d;color:#fff}
+#xalert{background:#c9272c;color:#fff;font-weight:700;padding:14px;border-radius:12px;margin-bottom:12px;animation:xv .5s infinite alternate}
+@keyframes xv{from{transform:translateX(-3px)}to{transform:translateX(3px);opacity:.75}}
+@media(prefers-reduced-motion:reduce){#xalert{animation:none}}
+.xbox select,.xbox input[type=month]{display:block;width:100%;padding:10px;border:1px solid #ccd;border-radius:9px;font:inherit}.xbad{color:#c9272c}.xwarn{color:#b7791f}.xgood{color:#13856d}
 
 </style><script>
 (() => {
@@ -338,7 +342,7 @@ html.dark img{filter:invert(1) hue-rotate(180deg)}
       if(name==='Liquidación de agentes')c.innerHTML=adminPayroll(s);
       else if(name==='Política de anticipos'&&r==='Administrador general')c.innerHTML=policy(s);
       else if(name==='Presupuestos de agentes')c.innerHTML=goals(s);
-      else if(name==='Captaciones'||name==='Captaciones agentes')c.innerHTML=panel('Captaciones de '+(sup.month||month()),'Quién captó cada establecimiento y su plazo.','<label class="monthPick">Mes<input type="month" data-supmonth value="'+(sup.month||month())+'"></label>'+table(['Establecimiento','Captado por','Registro','Plazo','Estado'],s.prospects.filter(p=>p.date.slice(0,7)===(sup.month||month())).map(p=>[esc(p.name),esc(p.agent),dateText(p.date),active(p)?remaining(p.until)+' días':'Liberado',esc(p.status)])))+capture();
+      else if(name==='Captaciones'||name==='Captaciones agentes')c.innerHTML=panel('Captaciones de '+(sup.month||month()),'Quién captó cada establecimiento y su plazo.','<label class="monthPick">Mes<input type="month" data-supmonth value="'+(sup.month||month())+'"></label>'+table(['Establecimiento','Captado por','Registro','Plazo','Estado'],s.prospects.filter(p=>p.date.slice(0,7)===(sup.month||month())).map(p=>[esc(p.name),esc(p.agent),dateText(p.date),active(p)?remaining(p.until)+' días':'Liberado',esc(p.status)])));
       else if(name==='Historial de ventas'||name==='Presupuestos y comisiones')c.innerHTML=panel('Ventas de agentes','Ventas compartidas con supervisión y administración.',
         saleTable(s.sales,true)+s.sales.filter(x=>x.status==='Por confirmar').map(x=>'<div class="row"><b>'+esc(x.name)+'</b>'+button('Confirmar pago','confirmSale',x.id,'primary')+'</div>').join(''));
       else return false;
@@ -351,7 +355,9 @@ html.dark img{filter:invert(1) hue-rotate(180deg)}
         c.innerHTML=panel('Equipo de agentes','Pulsa un nombre para ver su trabajo. Porcentaje del mes actual.',TEAM.map(t=>'<div class="row"><button type="button" class="btn '+(t===n?'primary':'soft')+'" data-supagent="'+esc(t)+'">'+esc(t)+'</button>'+pill(pct(sold(t,month()).length,goal)+' del mes')+'</div>').join(''))+
           (n?panel(n,'Ventas pagadas y gestiones del periodo.',picker+agentGoal(n,sold(n,m).length,(s.goals[m]||{count:10}).count)+'<h3>Establecimientos afiliados y pagados</h3>'+saleTable(sold(n,m))+'<h3>Establecimientos captados en el mes</h3>'+(s.prospects.filter(p=>p.agent===n&&p.date.slice(0,7)===m).map(p=>'<details class="fold"'+(sup.open==p.id?' open':'')+'><summary><b>'+esc(p.name)+'</b><span>'+dateText(p.date)+' · '+esc(p.status)+'</span></summary>'+[['RUC o cédula',p.ruc],['Dirección',p.address],['Teléfono',p.phone],['Contacto',p.contact],['GPS',p.gps]].map(([k,v])=>'<div class="row"><b>'+k+'</b><span>'+esc(v||'—')+'</span></div>').join('')+(p.gps?'<a class="btn soft" target="_blank" rel="noopener" href="https://www.google.com/maps?q='+encodeURIComponent(p.gps)+'">📍 Ver ubicación en el mapa</a>':'')+gestiones(p)+'</details>').join('')||'<p>Sin captaciones en este mes.</p>')):'');
       }
-      else if(name==='Estado de establecimiento')c.innerHTML=statusSearch()+panel('Captaciones del equipo · '+(sup.month||month()),'Cambia el mes para ver el historial.','<label class="monthPick">Mes<input type="month" data-supmonth value="'+(sup.month||month())+'"></label>'+table(['Establecimiento','Captado por','Registro','Se libera en','Estado'],s.prospects.filter(p=>p.date.slice(0,7)===(sup.month||month())).map(p=>[esc(p.name),esc(p.agent),dateText(p.date),active(p)?remaining(p.until)+' días':'Liberado',esc(p.status)])))+capture();
+      else if(name==='Estado de establecimiento')c.innerHTML=statusSearch();
+      else if(name==='Captación de establecimiento')c.innerHTML=capture();
+      else if(name==='Captaciones del equipo')c.innerHTML=panel('Captaciones del equipo · '+(sup.month||month()),'Cambia el mes para ver el historial.','<label class="monthPick">Mes<input type="month" data-supmonth value="'+(sup.month||month())+'"></label>'+table(['Establecimiento','Captado por','Registro','Se libera en','Estado'],s.prospects.filter(p=>p.date.slice(0,7)===(sup.month||month())).map(p=>[esc(p.name),esc(p.agent),dateText(p.date),active(p)?remaining(p.until)+' días':'Liberado',esc(p.status)])))+capture();
       else if(name==='Metas')c.innerHTML=panel('Metas del mes','Clientes con plan pagado.',table(['Objetivo','Meta','Logrado','Avance'],[['Personal',SUPGOAL,mine.filter(p=>p.status==='Afiliado'&&p.date.slice(0,7)===month()).length],['Grupo',(s.groupGoals?.[month()]||{count:30}).count,sold(null,month()).length]].map(x=>[x[0]+(x[0]==='Personal'?' (ejemplo)':''),x[1],x[2],pct(x[2],x[1])])));
       else if(name==='Mis liquidaciones')c.innerHTML=liquidation(s);
       else if(name==='Anticipo')c.innerHTML=advance(s);
@@ -370,7 +376,7 @@ html.dark img{filter:invert(1) hue-rotate(180deg)}
     if(a.name==='Vendedor')a.menu=['Resumen','Captación de establecimiento','Estado de establecimiento','Ventas realizadas','Mis liquidaciones','Anticipo','Actualizar clave'];
     if(a.name==='Administrador general')a.menu=['Resumen','Establecimientos','Acuerdos de venta','Reclamos y llamados','Captaciones agentes','Historial de ventas','Personal y roles','Presupuestos de agentes','Liquidación de agentes','Política de anticipos','Planes y precios','Portal público','Bitácora subadministrador'];
     if(a.name==='Subadministrador')a.menu=['Resumen','Establecimientos y recibos','Acuerdos de venta','Captaciones','Asistente cobranza','Clientes y Score','Reclamos y llamados','Historial de ventas','Personal y presupuestos','Presupuestos de agentes','Liquidación de agentes','Roles de pago y anticipos','Bitácora'];
-    if(a.name==='Supervisor')a.menu=['Resumen','Equipo de agentes','Estado de establecimiento','Metas','Mis liquidaciones','Anticipo','Actualizar clave'];
+    if(a.name==='Supervisor')a.menu=['Resumen','Equipo de agentes','Estado de establecimiento','Captaciones del equipo','Captación de establecimiento','Historial de ventas','Metas','Mis liquidaciones','Anticipo','Actualizar clave'];
     if(a.name==='Asistente de cobranza')a.menu=['Resumen','Clientes de establecimientos asignados','Reporte de actividad','Mis liquidaciones','Anticipo','Actualizar clave'];
     if(a.name==='Administrador general'&&!a.menu.includes('Asistente cobranza'))a.menu.splice(4,0,'Asistente cobranza','Estatus comercial');
     if(a.name==='Subadministrador')a.menu=a.menu.filter(x=>x!=='Bitácora'&&x!=='Presupuestos de agentes').map(x=>x==='Clientes y Score'?'Estatus comercial':x);
@@ -601,6 +607,9 @@ set(d);b.onclick=()=>{d=!d;set(d);try{localStorage.setItem('directoTema',d?'oscu
 </style><script>
 (() => {
   const KEY='directo-comprador-demo-v1';
+  const estado=q=>q.status==='Enviada'?'Aprobada':q.status;
+  const detalle=q=>{const L={product:'Producto',date:'Fecha',status:'Estado',total:'Valor total',price:'Precio',entry:'Entrada',count:'Número de cuotas',installment:'Valor de cuota',frequency:'Frecuencia',method:'Forma de pago',note:'Observación',visit:'Visita',message:'Mensaje',name:'Nombre',identity:'Cédula',phone:'Teléfono',address:'Dirección',email:'Correo',references:'Referencias'},out=[];
+    const walk=o=>Object.entries(o).forEach(([k,v])=>{if(v&&typeof v==='object'&&!Array.isArray(v))walk(v);else if(L[k]&&v!==''&&v!=null)out.push('<div class="row"><b>'+L[k]+'</b><span>'+String(k==='status'?estado(q):v).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')+'</span></div>')});walk(q);return '<div class="xbox">'+out.join('')+'</div>'};
   const CLIENT='María Fernanda Paredes', SHOP='Óptica Visión Clara';
   const day=(offset=0)=>{const d=new Date();d.setDate(d.getDate()+offset);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
   const seed=()=>({
@@ -733,7 +742,7 @@ set(d);b.onclick=()=>{d=!d;set(d);try{localStorage.setItem('directoTema',d?'oscu
       '<h3>'+esc(q.product)+'</h3><div class="visitMessage"><b>Acércate al establecimiento para continuar el proceso de compra</b>'+
       '<p>'+esc(q.shop)+' · '+esc(p?.address||'Consulta la dirección')+'</p><p>Horario '+esc(q.visit||p?.hours||'Consultar al local')+'</p></div>'+
       row('Vigencia hasta',date(q.until))+row('Días disponibles para acudir',remaining)+(p?row('Ubicación GPS',p.gps):'')+mapLink(q.shop)+
-      (!confirmed?'<div class="clientActions">'+btn('Registrar aceptación de la invitación','acceptQuote',q.id,'primary')+'</div>':pill('Visita confirmada'))+
+      (!confirmed?'<div class="clientActions">'+btn('Confirmar visita','acceptQuote',q.id,'primary')+' <button type="button" class="btn soft" data-novisit="'+q.id+'">No confirmar visita</button>'+'</div>':pill('Visita confirmada'))+
       '<details class="proposalExtra"><summary>Ver detalles de la propuesta</summary>'+row('Fecha de envío',date(q.date))+row('Entrada',money(q.entry))+row('Cuotas',q.count+' de '+money(q.installment))+
       (q.note?'<p>'+esc(q.note)+'</p>':'')+shopInfo(q.shop)+'</details>');
   }
@@ -812,7 +821,7 @@ set(d);b.onclick=()=>{d=!d;set(d);try{localStorage.setItem('directoTema',d?'oscu
       const validity=remaining===null?'':remaining<0?'Vigencia terminada':remaining===0?'Último día para acudir':'Quedan '+remaining+' día'+(remaining===1?'':'s')+' para acudir';
       return '<article class="proposalRow"><div><b>'+esc(q.product)+'</b><small>'+esc(q.shop)+' · Enviada el '+date(q.date)+'</small>'+
         (validity?'<small class="proposalValidity">'+esc(validity)+' · Hasta '+date(q.until)+'</small>':'')+'</div>'+
-        '<div class="proposalActions">'+pill(q.status,q.status==='Pendiente'?'goldpill':'')+btn('Ver negociación','proposalDetail',q.id,'primary')+'</div></article>';
+        '<div class="proposalActions">'+pill(estado(q),q.status==='Pendiente'?'goldpill':'')+btn('Ver negociación','proposalDetail',q.id,'primary')+'</div></article>';
     }).join(''):'<p>Aún no has enviado solicitudes.</p>';
   }
   function quotes(s){return panel('Cotizaciones enviadas','Consulta la respuesta y la vigencia de cada propuesta.',proposalRows(s,s.quotes.slice().reverse()));}
@@ -856,7 +865,7 @@ set(d);b.onclick=()=>{d=!d;set(d);try{localStorage.setItem('directoTema',d?'oscu
     }
     if(name==='Estatus Comercial')return statusSearchShop(s);
     if(name==='Nueva venta')return quoteForm(s);
-    if(name==='Solicitudes de clientes')return panel('Solicitudes de clientes','Revisa las propuestas recibidas del comprador.',qs.length?qs.map(q=>'<div class="row"><div><b>'+esc(CLIENT)+' · '+esc(q.product)+'</b><small>'+money(q.entry)+' de entrada · '+q.count+' cuotas de '+money(q.installment)+'</small></div>'+pill(q.status,'goldpill')+(q.status==='Pendiente'?btn('Revisar','reviewQuote',q.id):'')+'</div>').join(''):'<p>No hay solicitudes recibidas.</p>');
+    if(name==='Solicitudes de clientes')return panel('Solicitudes de clientes','Revisa las propuestas recibidas del comprador.',qs.length?qs.map(q=>'<details><summary class="row"><div><b>'+esc(CLIENT)+' · '+esc(q.product)+'</b><small>'+money(q.entry)+' de entrada · '+q.count+' cuotas de '+money(q.installment)+'</small></div>'+pill(estado(q),'goldpill')+(q.status==='Pendiente'?btn('Revisar','reviewQuote',q.id):'')+'</summary>'+detalle(q)+'</details>').join(''):'<p>No hay solicitudes recibidas.</p>');
     if(name==='Cartera y cobros')return panel('Clientes en gestión de pagos','Pulsa una cuota pendiente para registrar un pago en el local. Modificar valores requiere autorización de administración.',s.credits.filter(c=>c.shop===merchantShop).map(c=>'<details class="fold"><summary><b>'+esc(CLIENT)+'</b><span>Saldo '+money(balance(c))+'</span></summary><p>'+esc(c.product)+'</p>'+installments(c).map(q=>'<div class="row"><span>Cuota '+(q.i+1)+' · '+date(q.due)+' · '+money(q.amount-q.paid)+'</span>'+(q.paid<q.amount?'<button type="button" class="payState" title="Registrar pago" data-take="'+esc(c.id)+'" data-i="'+q.i+'">'+tag(q)+'</button>':tag(q))+'</div>').join('')+s.payments.filter(p=>p.credit===c.id&&p.at).map(p=>'<div class="row"><span>Pago en local '+money(p.amount)+' · '+esc(p.method)+' · '+new Date(p.at).toLocaleString('es-EC')+'</span>'+(Date.now()-p.at<9e5?'<button type="button" class="btn soft" data-void="'+esc(p.id)+'">Anular (15 min)</button>':pill('Bloqueado'))+'</div>').join('')+'<button type="button" class="btn soft" data-stmt="view" data-id="'+esc(c.id)+'">Ver estado de cuenta</button></details>').join('')||'<p>Sin compras registradas.</p>')+panel('Comprobantes recibidos','Revisa el pago antes de actualizar la cartera.',ps.some(p=>p.status==='Pendiente')?ps.filter(p=>p.status==='Pendiente').map(p=>'<details class="fold"><summary><b>'+esc(CLIENT)+'</b><span>'+money(p.amount)+'</span>'+pill(p.status,p.status==='Pendiente'?'goldpill':'')+'</summary>'+proof(p)+'</details>').join(''):'<p>No hay comprobantes pendientes.</p>')+
       panel('Reclamos del cliente','Seguimiento de pagos reportados.',cs.map(c=>{const p=ps[ps.length-1];return '<details class="fold"><summary><b>'+esc(CLIENT)+'</b><span>'+date(c.date)+'</span>'+pill(c.status,'goldpill')+'</summary><p>'+esc(c.message)+'</p>'+(p?proof(p):'<p>Sin comprobante adjunto.</p>')+(c.status!=='Regularizado'?'<button type="button" class="btn sent" data-fix="'+esc(c.id)+'">Marcar como regularizado</button>':'')+'</details>'}).join('')||'<p>No hay reclamos.</p>');
     return null;
@@ -919,7 +928,7 @@ set(d);b.onclick=()=>{d=!d;set(d);try{localStorage.setItem('directoTema',d?'oscu
     if(f.client.value!==CLIENT){showToast('Elige un cliente vinculado de la lista');return}
     if(!recalc()){showToast('Las cuotas deben sumar el total');return}
     const s=read(),values=[...f.querySelectorAll('.payInput')].map(x=>Number(x.value));
-    s.quotes.push({id:uid(),shop:merchantShop,product:f.product.value,entry:Number(f.entry.value)||0,dates:[...f.querySelectorAll('.nvDate')].map(x=>x.value),count:values.length,frequency:f.frequency.value,method:'Crédito directo',instrument:f.method.value,installment:values[0],values,status:'Enviada',date:day(),until:add(day(),7),visit:'',note:''});
+    s.quotes.push({id:uid(),shop:merchantShop,product:f.product.value,entry:Number(f.entry.value)||0,dates:[...f.querySelectorAll('.nvDate')].map(x=>x.value),count:values.length,frequency:f.frequency.value,method:'Crédito directo',instrument:f.method.value,installment:values[0],values,status:'Aprobada',date:day(),until:add(day(),7),visit:'',note:''});
     save(s);const b=f.querySelector('.btn.primary,.btn.sent');b.textContent='✓ Cotización enviada';b.classList.replace('primary','sent');b.disabled=true;b.parentNode.insertAdjacentHTML('afterend','<div class="full visitMessage">Enviada a '+esc(CLIENT)+' el '+date(day())+'.</div>');showToast('Cotización enviada al cliente (demostración)');
   });
   document.addEventListener('click',e=>{
@@ -966,7 +975,7 @@ set(d);b.onclick=()=>{d=!d;set(d);try{localStorage.setItem('directoTema',d?'oscu
       const dues=credits.flatMap(c=>installments(c).filter(q=>q.paid<q.amount).map(q=>({c,q}))),week=add(day(),7),group={late:dues.filter(d=>d.q.due<day()),today:dues.filter(d=>d.q.due===day()),soon:dues.filter(d=>d.q.due>day()&&d.q.due<=week),future:dues.filter(d=>d.q.due>week)},total=l=>l.reduce((a,d)=>a+d.q.amount-d.q.paid,0);
       return '<div class="dueBar">'+[['late','Vencido'],['today','Hoy'],['soon','Por vencer (7 días)'],['future','Futuro']].map(([k,t])=>'<button type="button" class="dueCard '+k+'" data-due="'+k+'"><b>'+money(total(group[k]))+'</b><small>'+t+' ▾</small></button>').join('')+[['got','Recibido',sum('paid')],['sold','Vendido a crédito',sum('total')],['all','Total a recibir',total(dues)]].map(x=>'<div class="dueCard '+x[0]+'"><b>'+money(x[2])+'</b><small>'+x[1]+'</small></div>').join('')+'</div>'+
         Object.entries(group).map(([k,l])=>'<div data-duelist="'+k+'" hidden>'+panel({late:'Clientes vencidos',today:'Clientes para cobrar hoy',soon:'Clientes por vencer',future:'Cobranza futura'}[k],'',l.map(d=>'<div class="row"><span>'+esc(CLIENT)+' · '+esc(d.c.product)+' · Cuota '+(d.q.i+1)+' · '+date(d.q.due)+'</span><b>'+money(d.q.amount-d.q.paid)+'</b>'+tag(d.q)+'</div>').join('')||'<p>No hay clientes en esta categoría.</p>')+'</div>').join('')+
-        panel('Solicitudes y gestión realizada','Pendientes por revisar y respuestas ya dadas.',qs.map(q=>'<div class="row"><div><b>'+esc(CLIENT)+'</b><small>'+esc(q.product)+'</small></div>'+pill(q.status,q.status==='Pendiente'?'goldpill':'')+'<button type="button" class="btn '+(q.status==='Pendiente'?'primary':'soft')+'" data-go="Solicitudes de clientes">'+(q.status==='Pendiente'?'Revisar':'Ver')+'</button></div>').join('')||'<p>No hay solicitudes.</p>');
+        panel('Solicitudes y gestión realizada','Pendientes por revisar y respuestas ya dadas.',qs.map(q=>'<details><summary class="row"><div><b>'+esc(CLIENT)+'</b><small>'+esc(q.product)+'</small></div>'+pill(q.status,q.status==='Pendiente'?'goldpill':'')+'<button type="button" class="btn '+(q.status==='Pendiente'?'primary':'soft')+'" data-go="Solicitudes de clientes">'+(q.status==='Pendiente'?'Revisar':'Ver')+'</button></summary>'+detalle(q)+'</details>').join('')||'<p>No hay solicitudes.</p>');
     }
     if(name==='Clientes y cupos')return panel('Clientes y cupos','Asignar un cupo es opcional. El cliente lo verá en su perfil.',linked(s,shop)?'<form class="agentForm" data-shopform="limit">'+field(CLIENT+' · cupo ($)','limit','number',s.limits?.[shop]||'','required min="0" step="0.01"')+'<div class="full"><button class="btn primary">Guardar cupo</button></div></form><h3>Clientes con cupo</h3>'+(s.limits?.[shop]>0?'<div class="row"><b>'+esc(CLIENT)+'</b><span>'+money(s.limits[shop])+'</span></div>':'<p>Ninguno todavía. Para quitar un cupo, guárdalo en 0.</p>'):'<p>No tienes clientes vinculados.</p>');
     if(name==='Reporte de cobranza'){
@@ -1384,12 +1393,17 @@ const inp=(n,l,v='',t='text',x='required')=>'<label>'+l+(t==='area'?'<textarea n
 const sel=(k,l,o)=>'<label>'+l+'<select data-x="'+k+'"><option value="">Selecciona…</option>'+o.map(n=>'<option'+(ui[k]===n?' selected':'')+'>'+E(n)+'</option>').join('')+'</select></label>';
 const mon=()=>'<label>Mes<input type="month" data-x="m" value="'+ui.m+'"></label>';
 const form=(id,h,btn='Guardar',ok)=>'<form class="agentForm" data-xf="'+id+'">'+h+'<div class="full"><button class="btn '+(ok?'xok':'primary')+'">'+(ok?'✓ Guardado · actualizar':btn)+'</button></div></form>';
-const sold=n=>main().sales.filter(x=>x.agent===n&&x.date.slice(0,7)===ui.m&&x.status==='Pago confirmado'&&x.plan!=='Gratuito');
+const sold=n=>main().sales.filter(x=>(n==='Ricardo Morales'||x.agent===n)&&x.date.slice(0,7)===ui.m&&x.status==='Pago confirmado'&&x.plan!=='Gratuito');
 const row=(a,b)=>'<div class="row"><b>'+E(a)+'</b><span>'+E(b)+'</span></div>';
 const fixed=(id,title,fields)=>{const v=db().f[id]||{};return box(title,form(id,fields.map(([n,l,t])=>inp(n,l,v[n],t||'text','')).join(''),'Guardar',db().f[id]))};
+const est=x=>{if(x.plan==='Gratuito')return 'Plan gratuito';const n=new Date(x.date+'T12:00');n.setMonth(n.getMonth()+1);const d=(n-Date.now())/864e5;return d<0?'Vencido':d<=5?'Por vencer':'Activo'};
+const shops=()=>[...new Set(main().sales.map(x=>x.name))];
+const hist=()=>{const own=activeAccount.name==='Vendedor',w=own?activeAccount.person:ui.who,all=activeAccount.name==='Supervisor'&&!w;ui.list=w||all?sold(w||'Ricardo Morales'):[];
+ return box('Historial de ventas',(own?'':sel('who','Colaborador',staff().map(x=>x[0])))+mon()+(ui.list.map(x=>row(x.name,x.plan+' · '+x.date+' · '+x.agent)).join('')||'<p>Selecciona colaborador o mes con ventas.</p>')+(ui.list.length?'<button type="button" class="btn primary" data-csv>Descargar hoja (Excel)</button>':''))};
+const mios=()=>box('Mis liquidaciones',(db().roles.map((r,i)=>r.n===activeAccount.person?row(r.m,'Neto $'+r.net)+'<button type="button" class="btn soft" data-print="'+i+'">Descargar PDF</button>':'').join('')||'<p>Administración aún no ha emitido liquidaciones.</p>'));
 const views={
-'Establecimientos':()=>box('Establecimientos afiliados',main().sales.filter(x=>x.status==='Pago confirmado').map(x=>{const n=new Date(x.date+'T12:00');n.setMonth(n.getMonth()+1);return '<details><summary class="row"><b>'+E(x.name)+'</b><span>'+E(x.plan)+'</span></summary>'+row('RUC',x.identity||'—')+row('Último pago',x.date)+row('Próximo pago',x.plan==='Gratuito'?'No aplica':n.toLocaleDateString('es-EC'))+row('Valor a pagar',x.plan==='Gratuito'?'$0':db().f['plan|'+x.plan]?.precio?'$'+db().f['plan|'+x.plan].precio:'Define el precio en Planes y precios')+'</details>'}).join('')),
-'Historial de ventas':()=>box('Ventas por colaborador',sel('who','Colaborador',staff().map(x=>x[0]))+mon()+(ui.who?sold(ui.who).map(x=>row(x.name,x.plan+' · '+x.date)).join('')||'<p>Sin ventas en este mes.</p>':'')),
+'Establecimientos':()=>box('Establecimientos afiliados',main().sales.filter(x=>x.status==='Pago confirmado').map(x=>{const n=new Date(x.date+'T12:00');n.setMonth(n.getMonth()+1);return '<details><summary class="row"><b>'+E(x.name)+'</b><span>'+E(x.plan)+' · <b class="'+(est(x)==='Vencido'?'xbad':est(x)==='Por vencer'?'xwarn':'xgood')+'">'+est(x)+'</b></span></summary>'+row('RUC',x.identity||'—')+row('Último pago',x.date)+row('Próximo pago',x.plan==='Gratuito'?'No aplica':n.toLocaleDateString('es-EC'))+row('Valor a pagar',x.plan==='Gratuito'?'$0':db().f['plan|'+x.plan]?.precio?'$'+db().f['plan|'+x.plan].precio:'Define el precio en Planes y precios')+'</details>'}).join('')),
+'Historial de ventas':hist,
 'Personal y presupuestos':()=>['Presupuesto de agente colaborador','Presupuesto de grupo'].map((t,i)=>{const k=i?'sup':'ag',n=ui[k],id='meta|'+k+'|'+n+'|'+ui.m,v=db().f[id];return box(t,sel(k,i?'Supervisor':'Colaborador',staff().filter(x=>!i||x[1]==='Supervisor').map(x=>x[0]))+mon()+(n?form(id,inp('count','Clientes objetivo',v?.count,'number')+inp('amount','Monto objetivo ($)',v?.amount,'number'),'Guardar presupuesto',v):''))}).join(''),
 'Personal y roles':()=>box('Nuevo personal o rol',form('staff',inp('nombre','Nombres y apellidos')+inp('cedula','Número de cédula')+inp('direccion','Dirección de domicilio')+inp('ciudad','Ciudad')+inp('telefono','Teléfono','','tel')+inp('codigo','Código')+'<label>Rol<select name="rol">'+['Supervisor','Agente de venta','Asistente de cobranza',...(activeAccount.name==='Administrador general'?['Subadministrador']:[])].map(r=>'<option>'+r+'</option>').join('')+'</select></label>'+inp('usuario','Usuario (correo)','','email')+inp('clave','Contraseña (demo: no se guarda)','','password'),'Crear'))+box('Personal registrado',db().staff.map(x=>row(x.nombre+' · '+x.codigo,x.rol+' · '+x.usuario)).join('')||'<p>Sin registros nuevos.</p>'),
 'Liquidación de agentes':()=>{const l=ui.liq?sold(ui.liq):[],adv=main().advances.filter(a=>a.agent===ui.liq&&a.status==='Aprobado'&&a.date.slice(0,7)===ui.m).reduce((t,a)=>t+ +a.amount,0),done=db().roles.some(r=>r.n===ui.liq&&r.m===ui.m);return box('Liquidación de agentes',sel('liq','Agente a liquidar',staff().map(x=>x[0]))+mon()+(!ui.liq?'':done?'<p>Ya liquidado. Revisa Roles de pago.</p>':!l.length?'<p>Sin ventas en este mes.</p>':form('liq',l.map((x,i)=>inp('v'+i,x.name+' · '+x.plan+' — valor a pagar ($)','','number','required min="0" step="0.01"')).join('')+'<div class="full">'+row('Anticipos aprobados a descontar','$'+adv.toFixed(2))+'</div>','Emitir liquidación')))},
@@ -1399,15 +1413,18 @@ const views={
 'Bitácora subadministrador':()=>box('Movimientos del subadministrador',mon()+(db().log.filter(x=>x.d.slice(0,7)===ui.m).map(x=>row(x.t,new Date(x.d).toLocaleString('es-EC'))).join('')||'<p>Sin movimientos en este mes.</p>')),
 'Control de contraseña y acceso':()=>fixed('acceso','Correos de acceso',[['ingreso','Correo con el que ingresas','email'],['envio','Correo donde recibes tus contraseñas','email']])
 };
-const show=()=>{$('#dashContent').innerHTML=views[ui.v]()};
+const show=()=>{$('#dashContent').innerHTML=(ui.fn||views[ui.v])()};
 const prev=selectMenu;
 selectMenu=function(b,name){
- const adm=['Administrador general','Subadministrador'].includes(activeAccount?.name);
+ const r=activeAccount?.name,adm=['Administrador general','Subadministrador'].includes(r);
+ const own=['Supervisor','Vendedor'].includes(r)&&(name==='Mis liquidaciones'?mios:['Historial de ventas','Ventas realizadas'].includes(name)?hist:null);
+ if(own){document.querySelectorAll('#sideItems button').forEach(x=>x.classList.toggle('active',x===b));ui.v=name;ui.fn=own;ui.who='';show();return}
+ ui.fn=null;
  if(adm&&(views[name]||name==='Acuerdos de venta')){
   document.querySelectorAll('#sideItems button').forEach(x=>x.classList.toggle('active',x===b));
   if(views[name]){ui.v=name;show();return}
-  prev(b,name);const v=db().f.acuerdo;
-  $('#dashContent').insertAdjacentHTML('afterbegin',box('Informar a un establecimiento',form('acuerdo',inp('shop','Establecimiento',v?.shop)+inp('info','Informativo del acuerdo',v?.info,'area'),'Enviar')));return}
+  prev(b,name);ui.v=name;
+  $('#dashContent').insertAdjacentHTML('afterbegin',box('Informar a un establecimiento',form('acuerdo','<label>Establecimiento<input name="shop" list="xshops" placeholder="Buscar…" required></label><datalist id="xshops">'+shops().map(n=>'<option value="'+E(n)+'">').join('')+'</datalist>'+inp('info','Informativo del acuerdo','','area'),'Enviar'))+box('Historial de mensajes enviados',(db().msgs||[]).map(m=>row(m.shop+' · '+m.d,m.info)).join('')||'<p>Aún no hay mensajes.</p>'));return}
  prev(b,name)};
 const rd=renderDash;
 renderDash=function(a){rd(a);if(a.name==='Administrador general')$('#sideItems').insertAdjacentHTML('beforeend','<button type="button" onclick="selectMenu(this,\'Control de contraseña y acceso\')">Control de contraseña y acceso</button>')};
@@ -1415,11 +1432,18 @@ document.addEventListener('change',e=>{const k=e.target.dataset.x;if(k){ui[k]=e.
 document.addEventListener('submit',e=>{const id=e.target.dataset.xf;if(!id)return;e.preventDefault();const d=db(),v=Object.fromEntries(new FormData(e.target));
  if(id==='staff'){delete v.clave;d.staff.push(v)}
  else if(id==='liq'){const items=sold(ui.liq).map((x,i)=>[x.name,x.plan,+v['v'+i]]),adv=main().advances.filter(a=>a.agent===ui.liq&&a.status==='Aprobado'&&a.date.slice(0,7)===ui.m).reduce((t,a)=>t+ +a.amount,0);d.roles.push({n:ui.liq,m:ui.m,items,adv,by:activeAccount.person,net:(items.reduce((t,x)=>t+x[2],0)-adv).toFixed(2)})}
+ else if(id==='acuerdo')(d.msgs=d.msgs||[]).unshift({...v,d:new Date().toLocaleString('es-EC')});
  else d.f[id]=v;
  if(activeAccount.name==='Subadministrador')d.log.push({d:new Date().toISOString(),t:'Guardó: '+(ui.v||'Acuerdos de venta')});
- put(d);if(id==='acuerdo'){const b=e.target.querySelector('button');b.textContent='✓ Enviado';b.className='btn xok'}else show();showToast('Guardado')});
+ put(d);if(id==='acuerdo'){selectMenu(document.querySelector('#sideItems .active'),'Acuerdos de venta');showToast('✓ Mensaje enviado')}else{show();showToast('Guardado')}});
 document.addEventListener('click',e=>{const i=e.target.dataset?.print;if(i===undefined)return;const r=db().roles[i],w=open('');if(!w)return showToast('Permite las ventanas emergentes');
  w.document.write('<meta charset="utf-8"><body style="font-family:sans-serif;padding:30px"><h1><span style="background:#c9272c;color:#fff;padding:4px 12px;border-radius:8px">D</span> Directo</h1><h2>Rol de pago '+r.m+'</h2><p>Colaborador: <b>'+E(r.n)+'</b><br>Pagado por: '+E(r.by)+'</p><table border="1" cellpadding="8" style="border-collapse:collapse;width:100%">'+r.items.map(x=>'<tr><td>'+E(x[0])+'</td><td>'+E(x[1])+'</td><td>$'+x[2].toFixed(2)+'</td></tr>').join('')+'</table><p>Anticipos: -$'+r.adv.toFixed(2)+'</p><h3>Valor pagado: $'+r.net+'</h3>');w.document.close();w.print()});
+const CK='directo-comprador-demo-v1';
+const alerta=()=>{$('#xalert')?.remove();if(activeAccount?.name!=='Establecimiento')return;const shop=$('#merchantShopSelect')?.value,l=(get(CK,{}).complaints||[]).filter(c=>c.shop===shop&&c.status==='Llamado de atención enviado');
+ if(l.length)$('#dashContent').insertAdjacentHTML('beforebegin','<div id="xalert" role="alert">⚠️ Llamado de atención: regulariza el pago reportado por tu cliente. '+l.map(c=>E(c.message)).join(' · ')+'</div>')};
+new MutationObserver(alerta).observe($('#dashContent'),{childList:true});
+document.addEventListener('click',e=>{const id=e.target.dataset?.novisit;if(id){const s=get(CK,{}),q=s.quotes.find(x=>String(x.id)===id);q.status='Visita no confirmada';localStorage.setItem(CK,JSON.stringify(s));e.target.closest('.clientModal')?.remove();showToast('Visita no confirmada')}
+ if(e.target.hasAttribute?.('data-csv')){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[['Establecimiento','Plan','Fecha','Colaborador'],...ui.list.map(x=>[x.name,x.plan,x.date,x.agent])].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(';')).join('\n')],{type:'text/csv'}));a.download='historial-ventas-'+ui.m+'.csv';a.click()}});
 })();
 
 </script><style>
